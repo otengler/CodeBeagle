@@ -21,6 +21,7 @@ import unittest
 import shutil
 import stat
 from typing import Callable, List
+from unittest import mock
 from .FullTextIndex import FullTextIndex, Keyword, buildMapFromCommonKeywordFile
 from .Query import ContentQuery, FileQuery, QueryParams
 from .IndexUpdater import IndexUpdater, UpdateStatistics, genFind
@@ -561,6 +562,17 @@ class TestFullTextIndex(unittest.TestCase):
             os.path.join(testPath, testDir, "file_c.c"),
         ]
         self.assertEqual(result, exp)
+
+        print("\n================== ContentSearch AND Test9 ==================")
+        # For an AND query every position is required. If one position has no
+        # keyword in the index the search must stop immediately instead of
+        # falling back to a full scan of the documents matching the other words.
+        # Patching the file filter lets us assert that no file is read.
+        with mock.patch.object(fti, "_FullTextIndex__filterDocsBySearchPhrase") as mockFilter:
+            q = ContentQuery(QueryParams("onlyBambi neitheralternativenotindexed"))
+            result = fti.searchContent(q)
+            self.assertEqual(result, [])
+            mockFilter.assert_not_called()
 
         # Clean up (fti must be released before deleting the database)
         fti.conn.close() 

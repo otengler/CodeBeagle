@@ -112,9 +112,14 @@ class FullTextIndex (IndexDatabase):
                 # Look up each word in the group and collect all keyword IDs
                 for kwEntry in self.__getKeywords(q, keywordGroup, reportAction=None):
                     groupKw.extend(kwEntry)
-                if groupKw:
-                    kwList.append(groupKw)
-            
+                if not groupKw:
+                    # No alternative of this position exists in the index. Since positions are intersected
+                    # no document can match the query at all, so we can stop early. Do not simply skip the
+                    # group: that would turn the required position into an unrestricted one and force a full
+                    # scan of the remaining keywords.
+                    return []
+                kwList.append(groupKw)
+
             if not kwList:
                 return []
 
