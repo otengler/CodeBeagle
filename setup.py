@@ -6,7 +6,7 @@ options = {
     "build_exe": {
        "includes": "unittest",
        "zip_include_packages": "*",
-       "zip_exclude_packages": "PySide6,themes"
+       "zip_exclude_packages": "themes"
     }
 }
 
