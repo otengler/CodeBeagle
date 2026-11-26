@@ -353,12 +353,13 @@ class ContentQuery(Query):
                 return
 
     # Indexed parts grouped by position across OR alternatives.
-    # Each yielded list contains the keywords at the same position from all OR parts.
+    # Each yielded list contains the raw, unexpanded IndexParts at the same position from all OR parts.
+    # Wildcard expansion happens later in FullTextIndex.__getKeywords(), not here.
     # Used by FullTextIndex to compute (union per position) then intersect across positions.
     # Consider: a* b c | d e
-    # Assuming "a*" evals to "a1" and "a2"
-    # This gives:
-    # 1. a1,a2,d 
+    # This yields: 1. [a*, d]  2. [b, e]
+    # After __getKeywords() expands "a*" to "a1","a2" and unions per position:
+    # 1. a1,a2,d
     # 2. b,e
     # Done. "c" is not used because there is nothing left in the other group which means we can't further
     # shrink down the result set by intersecting.

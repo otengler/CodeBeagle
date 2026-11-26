@@ -537,6 +537,31 @@ class TestFullTextIndex(unittest.TestCase):
         ]
         self.assertEqual(result, exp)
 
+        print("\n================== ContentSearch OR Test7 ==================")
+        # Regression test for a customer report: searching for the list
+        # ["SetErrorMode", "SetThreadErrorMode"], where only the first word is in
+        # the index, returned no results at all. An OR alternative which is not
+        # in the index must be ignored, not discard the whole group.
+        # Here "neitheralternativenotindexed" does not occur in any indexed file.
+        q = ContentQuery(QueryParams("onlyBambi", orSearchFor=["neitheralternativenotindexed"]))
+        result = fti.searchContent(q)
+        exp = [
+            os.path.join(testPath, testDir, "file_a.c"),
+            os.path.join(testPath, testDir, "file_c.c"),
+        ]
+        self.assertEqual(result, exp)
+
+        print("\n================== ContentSearch OR Test8 ==================")
+        # Same as Test7 but the unknown word is the primary search term and the
+        # term present in the index is the OR alternative.
+        q = ContentQuery(QueryParams("neitheralternativenotindexed", orSearchFor=["onlyTom"]))
+        result = fti.searchContent(q)
+        exp = [
+            os.path.join(testPath, testDir, "file_b.c"),
+            os.path.join(testPath, testDir, "file_c.c"),
+        ]
+        self.assertEqual(result, exp)
+
         # Clean up (fti must be released before deleting the database)
         fti.conn.close() 
         updater.conn.close()

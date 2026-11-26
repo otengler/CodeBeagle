@@ -228,8 +228,9 @@ class FullTextIndex (IndexDatabase):
         # of each inner list is used. 
         return sorted(goodKeywords,reverse=True,key=lambda keywords: min(len(keyword.name) for keyword in keywords)), badKeywords
 
-    # Receives a list of keywords which might contain wildcards. For every passed keyword a list of Keyword objects
-    # is returned. If a keyword is not found an empty list is returned.
+    # Receives a list of keywords which might contain wildcards. For every keyword found in the index a list of
+    # Keyword objects is returned. Keywords which are not found are skipped so that a single missing keyword does
+    # not discard the other keywords of the same group (OR alternatives).
     def __getKeywords(self, q: sqlite3.Cursor, keywordList: Iterable[str], reportAction: Optional[ReportAction]=None) -> KeywordList:
         # Check if database has been modified and invalidate cache if needed
         checkAndInvalidateKeywordsCache(self.strDbLocation)
@@ -258,7 +259,7 @@ class FullTextIndex (IndexDatabase):
                 if not result:
                     if reportAction:
                         reportAction.addData("String '%s' was not found", originalKw)
-                    return []
+                    continue
                 keywordMatches = [Keyword(r[0], r[1]) for r in result]
 
                 # Add to cache
