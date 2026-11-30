@@ -25,8 +25,10 @@ class SearchLocation:
         self.name: str = indexConf.displayName()
         self.folders: List[str] = list(indexConf.directories)
         self.extensions: List[str] = sorted(indexConf.extensions)
-        if indexConf.isContentIndexed() and indexConf.isFileNameIndexed():
-            self.indexMode: str = "filenameAndContent"
+        if not indexConf.generatesIndex():
+            self.indexMode: str = "noIndex"
+        elif indexConf.isContentIndexed() and indexConf.isFileNameIndexed():
+            self.indexMode = "filenameAndContent"
         elif indexConf.isContentIndexed():
             self.indexMode = "content"
         else:

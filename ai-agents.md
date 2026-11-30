@@ -97,7 +97,7 @@ No request body or query parameters are required.
 - `name` – Machine-readable identifier for the location. Use this in the `location` field of search requests.
 - `folders` – One or more directories that are indexed under this location.
 - `extensions` – File extensions included in the index.
-- `indexMode` – Either `"content"` (full-text search within files) or `"filename"` (file name search only) or `"filenameAndContent"` (content and filename search is possible).
+- `indexMode` – Either `"content"` (full-text search within files) or `"filename"` (file name search only) or `"filenameAndContent"` (content and filename search is possible) or `"noIndex` (file name and content search but live from disk)
 
 **Example usage:**
 

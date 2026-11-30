@@ -98,8 +98,8 @@ class SettingsItem (QWidget):
 
     @Slot(int)
     def updateIndexModeChanged (self,  index: IndexMode) -> None:
-        self.__enableBasedOnUpdateModeSetting(index)
         indexWanted = (index != IndexMode.NoIndexWanted)
+        self.__enableIndexUiElements(True, index)
         if indexWanted and not self.indexDB():
             self.__updateDBName(self.name())
         self.dataChanged.emit()
@@ -243,17 +243,16 @@ class SettingsItem (QWidget):
         self.ui.comboExtensions.setEnabled(bEnable)
         self.ui.editDirectories.setEnabled(bEnable)
         self.ui.buttonDirectory.setEnabled(bEnable)
-        if bEnable and not self.indexGenerationEnabled():
-            bEnable = False
-        self.ui.editIndexDB.setEnabled(bEnable)
-        self.ui.buttonBrowseIndexLocation.setEnabled(bEnable)
-        self.ui.comboIndexType.setEnabled(bEnable)
-        self.ui.comboIndexUpdateMode.setEnabled(bEnable)
+        # API access is independent of the index update mode, so a location without a
+        # generated index ("Do not generate an index") can still be exposed to AI agents.
         self.ui.checkApiAccess.setEnabled(bEnable)
+        self.ui.comboIndexUpdateMode.setEnabled(bEnable)
+        self.__enableIndexUiElements(bEnable, self.indexUpdateMode())
         # Note: buttonShowExcluded visibility is controlled by LocationControl.__updateShowExcludedButtonVisibility
 
-    def __enableBasedOnUpdateModeSetting(self, indexMode: IndexMode) -> None:
-        indexWanted = (indexMode != IndexMode.NoIndexWanted)
+    def __enableIndexUiElements(self, enabled: bool, indexMode: IndexMode) -> None:
+        # Index database settings only apply when an index is generated.
+        indexWanted = enabled and (indexMode != IndexMode.NoIndexWanted)
         self.ui.editIndexDB.setEnabled(indexWanted)
         self.ui.comboIndexType.setEnabled(indexWanted)
         self.ui.buttonBrowseIndexLocation.setEnabled(indexWanted)

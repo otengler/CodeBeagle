@@ -48,8 +48,9 @@
         },
         "codebeagle_list_indexes": {
             "desc": [
-                "List all configured CodeBeagle indexes: name, folders, extensions and index mode.",
-                "Call this to discover what is searchable, then pass the index name to codebeagle_content_search or codebeagle_file_search."
+                "List all configured CodeBeagle indexes: name, folders, extensions and indexMode.",
+                "Call this to discover what is searchable, then pass the index name to codebeagle_content_search or codebeagle_file_search.",
+                 "indexMode: 'content' (content only), 'filename' (file names only), 'filenameAndContent' (both), 'noIndex' (no index; searches run live from disk)."
             ],
             "promptSnippet": "List CodeBeagle search indexes.",
             "promptGuidelines": [
@@ -69,14 +70,11 @@
                 "IMPORTANT: Call this tool AFTER EVERY write operation that creates or modifies a file.",
                 "No exception. This ensures the file is immediately searchable through codebeagle_content_search and codebeagle_file_search.",
                 "The tool re-indexes the file in-place: it updates the full-text index with the file's new content and file name.",
-                "Pass the absolute file path in the 'file' parameter.",
-                "The server finds the correct index configuration based on the file's directory and extension.",
                 "Check for success by inspecting the 'updated' value in the result. 'updated' contains the number of updated or added files."
             ],
             "promptSnippet": "Update CodeBeagle index for a single file after writing or editing it",
             "promptGuidelines": [
                 "Call codebeagle_update_file AFTER EVERY write or edit tool call that creates or modifies a file. No exception.",
-                "Pass the absolute file path of the written file. The server will find the correct index.",
                 "After codebeagle_update_file succeeds, the file is immediately searchable via codebeagle_content_search and codebeagle_file_search.",
                 "Do not silently ignore indexing failures. If retries fail, inform the user that the file was modified but its search index could not be updated."
             ],
