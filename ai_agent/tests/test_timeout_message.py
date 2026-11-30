@@ -74,30 +74,23 @@ class TestTimeoutMessage(unittest.TestCase):
 
     # ── Content search ────────────────────────────────────────────────────
 
-    def test_content_unindexedLocation(self) -> None:
-        """No config covers the folder: suggest creating an index for it."""
+    def test_content_unindexedLocationRaises(self) -> None:
+        """No config covers the folder: the request is rejected, not searched ad-hoc."""
         provider = self._provider([])
-        message = self._contentTimeout(provider, folder="C:/other/proj")
-        self.assertIn("Timeout while searching for content", message)
-        self.assertIn("not indexed location", message)
-        self.assertIn("C:/other/proj", message)
+        with self.assertRaises(ValueError):
+            provider.searchContent("foo", folder="C:/other/proj")
 
-    def test_content_missingExtensions(self) -> None:
-        """Indexed location but the extension filter is not covered: name the missing extensions."""
+    def test_content_missingExtensionsRaises(self) -> None:
+        """Indexed location but the extension filter is not covered: reject the request."""
         provider = self._provider([self._conf("loc1", extensions=".py")])
-        message = self._contentTimeout(provider, folder="C:/src/proj",
-                                       extensionFilter="*.xml,*.py")
-        self.assertIn("Timeout while searching for content", message)
-        self.assertIn("extensions are not included", message)
-        self.assertIn("'.xml'", message)
-        self.assertNotIn("'.py'", message)
+        with self.assertRaises(ValueError):
+            provider.searchContent("foo", folder="C:/src/proj", extensionFilter="*.xml,*.py")
 
-    def test_content_locationMissingExtensions(self) -> None:
-        """Same extension hint when a location is named explicitly."""
+    def test_content_locationMissingExtensionsRaises(self) -> None:
+        """Same rejection when a location is named explicitly."""
         provider = self._provider([self._conf("loc1", extensions=".py")])
-        message = self._contentTimeout(provider, location="loc1", extensionFilter="*.xml")
-        self.assertIn("extensions are not included", message)
-        self.assertIn("'.xml'", message)
+        with self.assertRaises(ValueError):
+            provider.searchContent("foo", location="loc1", extensionFilter="*.xml")
 
     def test_content_unindexedConfig(self) -> None:
         """A covering config without an index is reported as not indexed."""
@@ -108,18 +101,22 @@ class TestTimeoutMessage(unittest.TestCase):
 
     # ── File name search ──────────────────────────────────────────────────
 
-    def test_fileName_unindexedLocation(self) -> None:
-        """No config covers the folder for a file name search."""
+    def test_fileName_unindexedLocationRaises(self) -> None:
+        """No config covers the folder for a file name search: reject the request."""
         provider = self._provider([])
-        message = self._fileNameTimeout(provider, "*.py", folder="C:/other/proj")
+        with self.assertRaises(ValueError):
+            provider.searchFileName("*.py", folder="C:/other/proj")
+
+    def test_fileName_missingExtensionsRaises(self) -> None:
+        """Indexed location but the query extension is not covered: reject the request."""
+        provider = self._provider([self._conf("loc1", extensions=".py")])
+        with self.assertRaises(ValueError):
+            provider.searchFileName("*.xml", location="loc1")
+
+    def test_fileName_unindexedConfig(self) -> None:
+        """A covering config without an index is reported as not indexed."""
+        provider = self._provider([self._conf("loc1", indexUpdateMode=IndexMode.NoIndexWanted)])
+        message = self._fileNameTimeout(provider, "*.py", folder="C:/src/proj")
         self.assertIn("Timeout while searching for files", message)
         self.assertIn("not indexed location", message)
-        self.assertIn("C:/other/proj", message)
-
-    def test_fileName_missingExtensions(self) -> None:
-        """Indexed location but the query extension is not covered."""
-        provider = self._provider([self._conf("loc1", extensions=".py")])
-        message = self._fileNameTimeout(provider, "*.xml", location="loc1")
-        self.assertIn("Timeout while searching for files", message)
-        self.assertIn("extensions are not included", message)
-        self.assertIn("'.xml'", message)
+        self.assertIn("C:/src/proj", message)

@@ -27,11 +27,12 @@ class TimeoutEvent:
 
     def __init__(self, indexConf: IndexConfiguration.IndexConfiguration) -> None:
         """
-        Create a cancelEvent with a timeout for non-indexed (ad-hoc) searches.
+        Create a cancelEvent with a timeout for searches without an index.
 
         The timeout prevents the search from blocking indefinitely when walking
-        a large directory tree without an index. Returns None for indexed searches
-        or when the timeout is disabled (set to 0).
+        a large directory tree without an index. Only configured locations that
+        do not generate an index are affected; ad-hoc searches are not allowed.
+        Returns None for indexed searches or when the timeout is disabled (set to 0).
         """
         self.indexConf = indexConf
         self._createCancelEventForSearch()

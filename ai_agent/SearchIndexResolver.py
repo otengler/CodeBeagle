@@ -18,32 +18,22 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import os
 from fnmatch import fnmatch
-from typing import List, Optional, cast
+from typing import List, Optional
 from tools import Config
 from fulltextindex import IndexConfiguration
 from fulltextindex.Query import createExtensionFilter
-from fulltextindex.IndexConfiguration import IndexMode
-
-TempFallbackName = "__temp_fallback__"
-
-# Reasons why a temporary fallback configuration was created. Stored on the
-# fallback object so that timeouts can explain why no index was used.
-FallbackReasonExtensions = "extensions"
-FallbackReasonNotIndexed = "notIndexed"
-
-# Attribute names of the fallback diagnostics dynamically attached to a
-# temporary IndexConfiguration (see SearchProvider._timeoutMessage).
-AttrFallbackReason = "fallbackReason"
-AttrMissingExtensions = "missingExtensions"
 
 class SearchIndexResolver:
     """
     Resolves an IndexConfiguration for a search request.
 
     A search request either names a location explicitly or passes a folder.
-    If several configurations qualify (e.g. multiple configurations cover the
-    same folder), one with a matching index type is preferred over one without,
-    and among those one whose indexed extensions cover the extension filter.
+    Only locations the user configured (with apiAccess=True) are valid: no
+    ad-hoc configuration is invented for folders that are not covered. If
+    several configurations qualify (e.g. multiple configurations cover the
+    same folder), one with a matching index type is preferred over one
+    without, and among those one whose indexed extensions cover the extension
+    filter.
     """
 
     def __init__(self, config: Config.Config) -> None:
@@ -53,7 +43,7 @@ class SearchIndexResolver:
         """
         Find the index configuration that covers the given file path.
 
-        This is a convenience wrapper around resolve() that checks extension
+        This is a convenience wrapper around _resolve() that checks extension
         match and index generation. Only configurations with apiAccess=True
         and that actually generate an index are considered.
 
@@ -66,8 +56,9 @@ class SearchIndexResolver:
         extension = os.path.splitext(filePath)[1].lower()
         fileDir = os.path.dirname(filePath)
 
-        conf = self.resolve(folder=fileDir, createFallbackLocations=False)
-        if not conf:
+        try:
+            conf = self._resolve(folder=fileDir)
+        except ValueError:
             return None
 
         if not conf.generatesIndex():
@@ -82,8 +73,7 @@ class SearchIndexResolver:
     def resolve(self, location: Optional[str] = None,
                 folder: Optional[str] = None,
                 searchType: str = "content",
-                extensionFilter: str = "",
-                createFallbackLocations: bool = True) -> Optional[IndexConfiguration.IndexConfiguration]:
+                extensionFilter: str = "") -> IndexConfiguration.IndexConfiguration:
         """
         Resolve an IndexConfiguration from either a location name or a folder path.
 
@@ -92,36 +82,32 @@ class SearchIndexResolver:
         If an extensionFilter is given, configurations whose indexed extensions
         cover the filter are preferred over configurations that do not.
 
-        If neither location nor folder is specified, a ValueError is raised:
-        the caller must explicitly choose a search location.
-        If several configurations qualify, one that has a matching index is preferred
-        over one without a matching index.
+        Only configured locations are valid. A ValueError is raised when:
+          - neither location nor folder is specified,
+          - the named location does not exist,
+          - no configuration covers the folder, or
+          - the resolved configuration does not index the requested extensions.
 
-        If there is no location to run the search or the location does not support 
-        the file extensions fallback to a temporary (ad hoc) configuration, unless
-        createFallbackLocations is False, in which case None is returned instead.
+        The search engine never performs an ad-hoc (non-indexed) search for a
+        folder the user did not configure.
         """
         indexConf = self._resolve(location, folder, searchType, extensionFilter)
-        if not indexConf:
-            if not createFallbackLocations:
-                return None
-            folder = cast(str, folder)
-            indexConf = self._createTempLocation(folder, extensionFilter, searchType)
-        else:
-            if not self.extensionsCovered(indexConf, extensionFilter):
-                if not createFallbackLocations:
-                    return None
-                indexConf = self._createTempLocation(",".join(indexConf.directories), extensionFilter,
-                                                     searchType, coveringConf=indexConf)
+        if not self.extensionsCovered(indexConf, extensionFilter):
+            missing = self.missingExtensions(indexConf, extensionFilter)
+            raise ValueError(
+                f"The index '{indexConf.displayName()}' does not include the requested extensions: "
+                + ",".join(missing)
+                + ". Use codebeagle_list_indexes to see the indexed extensions or ask the user to add them."
+            )
         return indexConf
 
     def _resolve(self, location: Optional[str] = None,
                 folder: Optional[str] = None,
                 searchType: str = "content",
-                extensionFilter: str = "") -> Optional[IndexConfiguration.IndexConfiguration]:
+                extensionFilter: str = "") -> IndexConfiguration.IndexConfiguration:
         
         if location and folder:
-            raise ValueError("Only one of 'location' or 'folder' may be specified")
+            raise ValueError("Specify either an index name or a folder, not both")
 
         indexConfigs = [c for c in (IndexConfiguration.readConfig(self._config) or []) if c.apiAccess]
 
@@ -143,7 +129,11 @@ class SearchIndexResolver:
             if candidates:
                 return self._preferIndexed(candidates, searchType, extensionFilter)
 
-            return None
+            raise ValueError(
+                f"No search location found for folder '{folder}'. "
+                "Use codebeagle_list_indexes to see the available search locations "
+                "or ask the user to create an index for this folder."
+            )
         
         raise ValueError("Provide root path in 'folder' or use 'codebeagle_list_indexes' first and provide 'index'.")
 
@@ -157,27 +147,6 @@ class SearchIndexResolver:
             if not any(fnmatch(confExt, ext) for confExt in indexConf.extensions):
                 missing.append(ext)
         return missing
-
-    def _createTempLocation(self, folder: str, extensionFilter: str,
-                            searchType: str = "content",
-                            coveringConf: Optional[IndexConfiguration.IndexConfiguration] = None) -> IndexConfiguration.IndexConfiguration:
-        defaultExcludeDirs = self._config.agent.defaultExcludeDirs
-        temp = IndexConfiguration.IndexConfiguration(
-                indexName=TempFallbackName,
-                extensions=extensionFilter,
-                directories=folder,
-                dirExcludes=defaultExcludeDirs,
-                indexUpdateMode=IndexMode.NoIndexWanted)
-        # Record why the fallback was created so that a timeout can report the
-        # reason to the AI agent (see SearchProvider._timeoutMessage).
-        missing: List[str] = []
-        if coveringConf is not None:
-            isIndexed = coveringConf.isFileNameIndexed() if searchType == "filename" else coveringConf.isContentIndexed()
-            if isIndexed:
-                missing = self.missingExtensions(coveringConf, extensionFilter)
-        setattr(temp, AttrFallbackReason, FallbackReasonExtensions if missing else FallbackReasonNotIndexed)
-        setattr(temp, AttrMissingExtensions, missing)
-        return temp
 
     def _folderCovered(self, conf: IndexConfiguration.IndexConfiguration, folder: str) -> bool:
         """

@@ -18,7 +18,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 Tests for SearchIndexResolver.resolve and checkExtensionFilter.
 """
 
-import os
 import unittest
 from typing import List
 from unittest import mock
@@ -97,8 +96,8 @@ class TestResolveIndexConfig(unittest.TestCase):
         # an excluded parent is not covered either.
         conf = self._conf("loc1", "C:/src/proj", dirExcludes="C:/src/proj/build")
         provider = self._provider([conf])
-        resolved = provider._indexResolver.resolve(folder="C:/src/proj/build/sub/deep", createFallbackLocations=False)
-        self.assertIsNone(resolved, "A folder inside an excluded directory should not be covered")
+        with self.assertRaises(ValueError):
+            provider._indexResolver.resolve(folder="C:/src/proj/build/sub/deep")
 
     def test_excludedConfigSkippedInFavorOfCoveringConfig(self) -> None:
         excluded = self._conf("excluded", "C:/src/proj", dirExcludes="C:/src/proj/build")
@@ -112,98 +111,80 @@ class TestResolveIndexConfig(unittest.TestCase):
         with self.assertRaises(ValueError):
             provider._indexResolver.resolve()
 
-    def test_noIndexFallbackInContentSearch(self) -> None:
-        """searchContent with an uncovered folder uses direct search (no error for unmatched extension)."""
+    def test_uncoveredFolderInContentSearchRaises(self) -> None:
+        """searchContent with an uncovered folder must not run an ad-hoc search."""
         conf = self._confWithExtensions("loc1", ".py")
         provider = self._provider([conf])
         provider._fileListCache = mock.MagicMock()
         provider._fileListCache.get.return_value = None
         provider._commonKeywordMap = {}
         with mock.patch("ai_agent.SearchProvider.SearchMethods") as sm:
-            sm.return_value.searchContent.return_value = ResultSet(matches=[])
-            # Uncovered folder + unmatched extension should NOT raise because
-            # we fall back to non-indexed search which skips extension filter validation
-            result = provider.searchContent("foo", folder="C:/other/proj", extensionFilter="*.java")
-            self.assertIsNotNone(result)
+            with self.assertRaises(ValueError):
+                provider.searchContent("foo", folder="C:/other/proj", extensionFilter="*.java")
+            sm.return_value.searchContent.assert_not_called()
 
-    def test_noIndexFallbackInFileNameSearch(self) -> None:
-        """searchFileName with an uncovered folder uses direct search (no error for unmatched extension)."""
+    def test_uncoveredFolderInFileNameSearchRaises(self) -> None:
+        """searchFileName with an uncovered folder must not run an ad-hoc search."""
         conf = self._confWithExtensions("loc1", ".py")
         provider = self._provider([conf])
         provider._fileListCache = mock.MagicMock()
         provider._fileListCache.get.return_value = None
         with mock.patch("ai_agent.SearchProvider.SearchMethods") as sm:
-            sm.return_value.searchFileName.return_value = ResultSet(matches=[])
-            # Uncovered folder + unmatched extension should NOT raise
-            result = provider.searchFileName("*.py", folder="C:/other/proj")
-            self.assertIsNotNone(result)
+            with self.assertRaises(ValueError):
+                provider.searchFileName("*.py", folder="C:/other/proj")
+            sm.return_value.searchFileName.assert_not_called()
 
-    # ── Temp fallback: resolve properties ──────────────────────────────────
+    # ── No ad-hoc configuration ────────────────────────────────────────────
 
-    def test_noConfigsWithFolderCreatesTempFallback(self) -> None:
-        """No index configs, but a folder is provided — resolve returns a temp fallback."""
+    def test_noConfigsWithFolderRaises(self) -> None:
+        """No index configs and a folder is provided — resolve must report the missing config."""
         provider = self._provider([])
-        temp = provider._indexResolver.resolve(folder="C:/uncovered/proj")
-        self.assertIsNotNone(temp)
-        assert temp is not None
-        self.assertEqual(temp.indexName, "__temp_fallback__")
-        self.assertEqual(temp.directories, [os.path.normpath("C:/uncovered/proj")])
-        self.assertFalse(temp.generatesIndex())
+        with self.assertRaises(ValueError):
+            provider._indexResolver.resolve(folder="C:/uncovered/proj")
 
-    def test_noConfigsWithFolderAndExtensionFilter(self) -> None:
-        """No configs, folder + extension filter — temp fallback includes the filter's extensions."""
+    def test_noConfigsWithFolderAndExtensionFilterRaises(self) -> None:
+        """No configs, folder + extension filter — resolve must report the missing config."""
         provider = self._provider([])
-        temp = provider._indexResolver.resolve(folder="C:/uncovered/proj", extensionFilter="*.py")
-        self.assertIsNotNone(temp)
-        assert temp is not None
-        self.assertEqual(temp.indexName, "__temp_fallback__")
-        self.assertIn("py", temp.extensions)
-        self.assertFalse(temp.generatesIndex())
+        with self.assertRaises(ValueError):
+            provider._indexResolver.resolve(folder="C:/uncovered/proj", extensionFilter="*.py")
 
-    def test_configExistsFolderNotCoveredCreatesTempFallback(self) -> None:
-        """Config exists but folder is outside its directories — resolve returns temp fallback."""
+    def test_configExistsFolderNotCoveredRaises(self) -> None:
+        """Config exists but folder is outside its directories — resolve must report the missing config."""
         conf = self._conf("loc1", "C:/src/proj")
         provider = self._provider([conf])
-        temp = provider._indexResolver.resolve(folder="C:/other/proj")
-        self.assertIsNotNone(temp)
-        assert temp is not None
-        self.assertEqual(temp.indexName, "__temp_fallback__")
-        self.assertEqual(temp.directories, [os.path.normpath("C:/other/proj")])
-        self.assertFalse(temp.generatesIndex())
+        with self.assertRaises(ValueError):
+            provider._indexResolver.resolve(folder="C:/other/proj")
 
-    def test_locationMatchExtensionNotCoveredTempFallbackUsesConfigDirectories(self) -> None:
-        """Location matches but extensions not covered — temp fallback merges the config's directories."""
+    def test_locationMatchExtensionNotCoveredRaises(self) -> None:
+        """Location matches but extensions not covered — resolve must report the missing extensions."""
         conf = self._conf("loc1", "C:/src/proj,C:/src/other")
         provider = self._provider([conf])
-        temp = provider._indexResolver.resolve(location="loc1", extensionFilter="*.java")
-        self.assertIsNotNone(temp)
-        assert temp is not None
-        self.assertEqual(temp.indexName, "__temp_fallback__")
-        self.assertEqual(temp.directories, [os.path.normpath("C:/src/proj"), os.path.normpath("C:/src/other")])
-        self.assertFalse(temp.generatesIndex())
+        with self.assertRaises(ValueError) as ctx:
+            provider._indexResolver.resolve(location="loc1", extensionFilter="*.java")
+        self.assertIn("does not include", str(ctx.exception))
 
-    # ── Temp fallback: end-to-end through provider ─────────────────────────
+    # ── End-to-end through provider: no ad-hoc search ──────────────────────
 
-    def test_searchContentWithNoConfigsWorks(self) -> None:
-        """searchContent with no index configs falls back to direct search and succeeds."""
+    def test_searchContentWithNoConfigsRaises(self) -> None:
+        """searchContent with no index configs must not run an ad-hoc search."""
         provider = self._provider([])
         provider._fileListCache = mock.MagicMock()
         provider._fileListCache.get.return_value = None
         provider._commonKeywordMap = {}
         with mock.patch("ai_agent.SearchProvider.SearchMethods") as sm:
-            sm.return_value.searchContent.return_value = ResultSet(matches=[])
-            result = provider.searchContent("foo", folder="C:/any/proj")
-            self.assertIsNotNone(result)
+            with self.assertRaises(ValueError):
+                provider.searchContent("foo", folder="C:/any/proj")
+            sm.return_value.searchContent.assert_not_called()
 
-    def test_searchFileNameWithNoConfigsWorks(self) -> None:
-        """searchFileName with no index configs falls back to direct search and succeeds."""
+    def test_searchFileNameWithNoConfigsRaises(self) -> None:
+        """searchFileName with no index configs must not run an ad-hoc search."""
         provider = self._provider([])
         provider._fileListCache = mock.MagicMock()
         provider._fileListCache.get.return_value = None
         with mock.patch("ai_agent.SearchProvider.SearchMethods") as sm:
-            sm.return_value.searchFileName.return_value = ResultSet(matches=[])
-            result = provider.searchFileName("*.py", folder="C:/any/proj")
-            self.assertIsNotNone(result)
+            with self.assertRaises(ValueError):
+                provider.searchFileName("*.py", folder="C:/any/proj")
+            sm.return_value.searchFileName.assert_not_called()
 
     def _confExt(self, name: str, extensions: str,
                  indexType: IndexType = IndexType.FileContentAndName) -> IndexConfiguration.IndexConfiguration:
@@ -227,17 +208,14 @@ class TestResolveIndexConfig(unittest.TestCase):
         # pyConf is the first indexed config, but the *.cpp filter picks cppConf
         self.assertEqual(provider._indexResolver.resolve(folder="C:/src/proj", extensionFilter="*.cpp"), cppConf)
 
-    def test_fallbackToFirstIndexedWhenNoConfExtMatches(self) -> None:
+    def test_noConfExtMatchRaises(self) -> None:
         pyConf = self._confExt("py", ".py")
         cppConf = self._confExt("cpp", ".cpp")
         provider = self._provider([pyConf, cppConf])
-        # Neither py nor cpp covers both .py and .cpp — resolve falls back to
-        # a temporary config that can handle the requested extensions.
-        result = provider._indexResolver.resolve(folder="C:/src/proj", extensionFilter="*.py,*.cpp")
-        self.assertIsNotNone(result)
-        assert result is not None
-        self.assertEqual(result.indexName, "__temp_fallback__")
-        self.assertEqual(result.extensions, {"py", "cpp"})
+        # Neither py nor cpp covers both .py and .cpp — no ad-hoc config is
+        # created, the request is rejected instead.
+        with self.assertRaises(ValueError):
+            provider._indexResolver.resolve(folder="C:/src/proj", extensionFilter="*.py,*.cpp")
 
     def test_negativeOnlyFilterDoesNotAffectSelection(self) -> None:
         pyConf = self._confExt("py", ".py")
@@ -312,9 +290,9 @@ class TestResolveIndexConfig(unittest.TestCase):
         provider._commonKeywordMap = {}
         with mock.patch("ai_agent.SearchProvider.SearchMethods") as sm:
             sm.return_value.searchContent.return_value = ResultSet(matches=[])
-            # *.java is not covered by the .py config, but resolve now creates
-            # a temp fallback instead of raising ValueError.
-            provider.searchContent("foo", location="loc1", extensionFilter="*.java")
+            # *.java is not covered by the .py config: resolve rejects the request.
+            with self.assertRaises(ValueError):
+                provider.searchContent("foo", location="loc1", extensionFilter="*.java")
             # Using location="loc1" matches the config, extension aligned
             provider.searchContent("foo", location="loc1", extensionFilter="*.py")
 
@@ -328,8 +306,10 @@ class TestResolveIndexConfig(unittest.TestCase):
             # Using location="loc1" matches the config, so resolve checks extensions.
             # "*.py" filter is covered by the .py config, no problem.
             provider.searchFileName("*.py", location="loc1")
-            # An unmatched extension no longer raises; resolve creates a temp fallback.
-            provider.searchFileName("*.java", location="loc1")
+            # An unmatched extension is rejected instead of falling back to an
+            # ad-hoc search.
+            with self.assertRaises(ValueError):
+                provider.searchFileName("*.java", location="loc1")
 
     # ── Auto-restrict folder to pathFilter ────────────────────────────────
 

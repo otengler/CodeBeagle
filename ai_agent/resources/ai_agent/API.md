@@ -79,8 +79,10 @@ server, the response contains an update notice:
 
 ### `GET /api/v1/locations`
 
-Returns all configured search locations. The recommended way is to skip this and specify the `folder` parameter with the desired root folder
-in the content or file name search.
+Returns all configured search locations. A search is only possible inside a location the
+user configured here: when you pass a `folder`, it must be covered by one of the returned
+`folders` (or be a subfolder of it). There is no ad-hoc search of unconfigured folders -
+the request is rejected with `404` instead (see [Error Handling](#error-handling)).
 
 **Response:**
 ```json
@@ -168,7 +170,7 @@ Search within file contents. Returns matching lines with surrounding context.
 | `limit` | int | no | `100` | Maximum number of matches per page. |
 | `pageOffset` | object | no | `null` | Pagination cursor from a previous response. See [Pagination](#pagination). |
 
-\* Either `folder` or `index` must be specified. If both are omitted, the configured default location is used.
+\* Exactly one of `folder` or `index` must be specified.
 
 **Matching logic:**
 - The query is matched against the full text of each file using regex.
@@ -275,7 +277,7 @@ Search for file names. Wildcard matching with `*` and `?` is always enabled.
 | `limit` | int | no | `100` | Maximum number of files per page. |
 | `pageOffset` | object | no | `null` | Pagination cursor from a previous response. |
 
-\* Either `folder` or `index` must be specified, or the default location is used.
+\* Exactly one of `folder` or `index` must be specified.
 
 **Matching logic:**
 - The query is matched against the **file name only** (not the full path).
@@ -505,7 +507,8 @@ The API returns standard HTTP status codes and a JSON error body.
 | `"Field 'query' must be a string"` | `query` is not a string. |
 | `"Search location 'X' not found"` | The `index` name doesn't match any configured location. |
 | `"No search location found for folder 'X'"` | The `folder` path doesn't belong to any configured location. |
-| `"Only one of 'location' or 'folder' may be specified"` | Both `location` and `folder` were provided. |
+| `"The index 'X' does not include the requested extensions: ..."` | The resolved location does not index the extensions requested via `extensionFilter` (or via the query extension for file name search). |
+| `"Only one of 'index' or 'folder' may be specified"` | Both `index` and `folder` were provided. |
 | `"Invalid JSON in request body"` | The request body is not valid JSON. |
 | `"Field 'pageOffset.fileIndex' is required"` | `pageOffset` is present but missing the `fileIndex` field. |
 
@@ -561,4 +564,6 @@ agent {
 
 11. **For compact output set `"contextLines": 0`** — the `matches` array then contains strings formatted as `"file:line: full matching line"` instead of objects. This reduces response size token consumption. The PI extension automatically uses this compact format when contextLines=0.
 
-12. **Performance:** Searches are typically fast (milliseconds to seconds). The server uses caching to avoid re-scanning files for paginated requests. The cache has a 5-minute TTL.
+12. **Only configured locations can be searched.** The server never indexes or scans a folder the user did not set up as a location. If a search returns `404` with `"No search location found for folder ..."`, call `codebeagle_list_indexes` and use one of the returned `folders`, or ask the user to create an index for the folder.
+
+13. **Performance:** Searches are typically fast (milliseconds to seconds). The server uses caching to avoid re-scanning files for paginated requests. The cache has a 5-minute TTL.

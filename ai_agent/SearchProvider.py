@@ -31,8 +31,7 @@ from fulltextindex.SearchMethods import SearchMethods
 from fulltextindex.CommentRule import CommentRule
 from HighlightingRulesCache import rules as highlightingRules
 from .DataModel import ContentMatch, ContentSearchResult, FileSearchResult, SearchLocation
-from .SearchIndexResolver import (SearchIndexResolver, FallbackReasonExtensions, FallbackReasonNotIndexed,
-                                  AttrFallbackReason, AttrMissingExtensions)
+from .SearchIndexResolver import SearchIndexResolver
 from .TtlCache import TTLCache
 from .TimeoutEvent import TimeoutEvent
 
@@ -139,7 +138,6 @@ class SearchProvider:
             return ContentSearchResult(totalFiles=0, matches=[], pageOffset=None)
 
         indexConf = self._indexResolver.resolve(location, folder, "content", extensionFilter)
-        assert indexConf is not None
 
         # Auto-restrict to folder subdirectory if no explicit pathFilter.
         pathFilter = setPathFilterFromFolder(folder, pathFilter, indexConf)
@@ -216,7 +214,6 @@ class SearchProvider:
         extensionFilter = ",".join(exts)
 
         indexConf = self._indexResolver.resolve(location, folder, "filename", extensionFilter)
-        assert indexConf is not None
 
         # Auto-restrict to folder subdirectory if no explicit pathFilter.
         pathFilter = setPathFilterFromFolder(folder, pathFilter, indexConf)
@@ -441,27 +438,18 @@ class SearchProvider:
         """
         Build an informative timeout message.
 
-        A timeout can only happen for non-indexed (ad-hoc) searches. Explain
-        why the index was not used and what the user can do to improve
-        performance: either create an index for the folder or add the missing
-        extensions to an existing index.
+        A timeout can only happen for a configured location that does not have
+        a matching index (e.g. indexUpdateMode disables indexing). Explain what
+        the user can do to improve performance: create an index for the folder.
         """
         if indexConf.generatesIndex():
             return baseMessage
 
-        reason = getattr(indexConf, AttrFallbackReason, FallbackReasonNotIndexed)
+        indexFolder = folder if folder else (indexConf.directories[0] if indexConf.directories else "")
+        if indexFolder:
+            return (baseMessage + " The search was performed on a not indexed location. "
+                "Suggest user to create an index which includes the folder '" + indexFolder + "' to improve performance.")
 
-        if reason == FallbackReasonNotIndexed:
-            indexFolder = folder if folder else (indexConf.directories[0] if indexConf.directories else "")
-            if indexFolder:
-                return (baseMessage + " The search was performed on a not indexed location. "
-                    "Suggest user to create an index which includes the folder '" + indexFolder + "' to improve performance.")
-        elif reason == FallbackReasonExtensions:
-            missing = cast(List[str], getattr(indexConf, AttrMissingExtensions, []))
-            if missing:
-                return (baseMessage + " The index could not be used because some extensions are not included. "
-                    "Suggest user to add the extensions '" + ",".join(missing) + "' to improve performance.")
-        
         return baseMessage
 
     def _loadCommonKeywords(self) -> None:
