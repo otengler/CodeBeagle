@@ -61,25 +61,38 @@ build/
   CodeBeagle.app/
     Contents/
       Info.plist
-      MacOS/                               # entire previous build/CodeBeagle content
+      MacOS/                               # code location: executables + symlinks only
         CodeBeagle                         # main executable (CFBundleExecutable)
         UpdateIndex
         CodeBeagleAgentServer
         CodeBeagleMCP
-        lib/  themes/  resources/  config/  scripts/
-        config.txt  help.html  VERSION  LICENSE  unblock-mac.sh
-      Resources/
+        lib/  share/  config/  resources/  scripts/   # symlinks -> ../Resources/*
+      Resources/                           # complete build tree
         CodeBeagle.icns
+        config.txt  help.html  VERSION  LICENSE  unblock-mac.sh  frozen_application_license.txt
+        lib/  share/  config/  resources/  scripts/
   CodeBeagle.MacOS.<version>.dmg           # release asset
   dmg/                                     # staging dir (not shipped)
 ```
 
-**Why everything stays under `Contents/MacOS/`:** `CodeBeagle.pyw` calls
-`FileTools.switchToAppDir()` before any other import; that does
-`os.chdir(dirname(sys.argv[0]))`, and `VERSION`, `config.txt`, `help.html`, themes etc. are
-loaded by relative path. In a bundle `sys.argv[0]` is
-`.../Contents/MacOS/CodeBeagle`, so the data files must sit next to the executable.
-Do not relocate them to `Contents/Resources`.
+**Why everything except the executables lives in `Contents/Resources/`:** `Contents/MacOS` is
+a code location recursively; codesign requires every file below it to be signed code, so data
+files there fail `codesign --verify --deep` ("code object is not signed at all / In
+subcomponent: ..."). The first failure was `config.txt`; after moving it the next was
+`lib/shiboken6/_git_shiboken_module_version.pyc`. The whole build tree therefore goes to
+`Contents/Resources`, and `Contents/MacOS` contains only the four executables plus symlinks to
+the directories in `Resources`. This is exactly what cx_Freeze's `bdist_mac` does; the symlinks
+let the executables' `@loader_path/lib` references resolve while keeping the files out of the
+code location. `share/` also lives in `Resources`: cx_Freeze's zoneinfo hook looks for
+`share/zoneinfo` there when a `Contents/Resources` directory exists on macOS.
+`CodeBeagle.pyw` calls `FileTools.switchToAppDir()` before any other import; that does
+`os.chdir(getAppDir())`, and `VERSION`, `config.txt`, `help.html`, `resources/` etc. are loaded
+by relative path. `FileTools.getAppDir()` detects the bundle layout (`.../Contents/MacOS` with a
+sibling `Contents/Resources`) and returns `Contents/Resources`, so the relative paths keep
+working. Code that launches the helper executables (`UpdateIndex`, `CodeBeagleMCP`, ...) uses
+`os.path.dirname(sys.executable)` (i.e. `Contents/MacOS`) instead of the working directory, so
+it still finds them next to the main executable. On Windows/Linux `getAppDir()` is unchanged
+and the layout is untouched.
 
 ## File changes
 
@@ -116,11 +129,21 @@ Steps inside the new block:
    done
    iconutil -c icns "$ICONSET" -o build/CodeBeagle.icns
    ```
-3. Assemble the bundle:
+3. Assemble the bundle (code to `MacOS`, data to `Resources`):
    ```bash
    rm -rf "$APP"
    mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-   cp -R build/CodeBeagle/. "$APP/Contents/MacOS/"
+   for exe in CodeBeagle UpdateIndex CodeBeagleAgentServer CodeBeagleMCP; do
+     cp "build/CodeBeagle/$exe" "$APP/Contents/MacOS/"
+   done
+   cp -R build/CodeBeagle/. "$APP/Contents/Resources/"
+   for exe in CodeBeagle UpdateIndex CodeBeagleAgentServer CodeBeagleMCP; do
+     mv "$APP/Contents/Resources/$exe" "$APP/Contents/MacOS/"
+   done
+   for dir in "$APP/Contents/Resources"/*/; do
+     name=$(basename "$dir")
+     ln -s "../Resources/$name" "$APP/Contents/MacOS/$name"
+   done
    cp build/CodeBeagle.icns "$APP/Contents/Resources/"
    ```
 4. Write `Contents/Info.plist` (via `python3 -c` + `plistlib`, version from `VERSION`):
@@ -254,7 +277,8 @@ CI:
 - **Finder scripting on a headless runner** – the DMG layout step drives Finder via
   `osascript`; if that is blocked, the build falls back to a plain (unlaid-out) DMG and only
   prints a warning. Check the built DMG's window manually once after enabling it.
-- **Bundle path assumption** is the main risk: data must stay in `Contents/MacOS`.
+- **Bundle path assumption** is the main risk: data must stay in `Contents/Resources` and
+  `FileTools.getAppDir()` must keep redirecting there when the bundle layout is detected.
 - **`os.chdir` into the app bundle** – when run from `/Applications` the bundle is
   read-only. The app already stores user data in `~/.CodeBeagle`, but confirm that no
   theme/cache file is written into the app directory.
