@@ -17,7 +17,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 """
 
 from .test_cache import TestTTLCache
-from .test_json import TestJsonConversion, TestHttpError, TestHealthResponse, TestPathSeparatorCorrection
+from .test_json import (TestJsonConversion, TestHttpError, TestHealthResponse, TestPathSeparatorCorrection,
+                        TestReadRequestIndex)
 from .test_history import TestAgentHistory
 from .test_content_pagination import TestContentSearchPagination
 from .test_filename_pagination import TestFileNameSearchPagination
@@ -33,6 +34,7 @@ __all__ = [
     "TestHttpError",
     "TestHealthResponse",
     "TestPathSeparatorCorrection",
+    "TestReadRequestIndex",
     "TestAgentHistory",
     "TestContentSearchPagination",
     "TestFileNameSearchPagination",

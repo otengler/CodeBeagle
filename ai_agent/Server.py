@@ -428,10 +428,12 @@ class AgentRequestHandler(BaseHTTPRequestHandler):
 
     def _handleContentSearch(self) -> None:
         data = self._readJsonBody()
-        location = self._getOptionalString(data, "location")
+        location = _readRequestIndex(data)
         folder = self._getOptionalString(data, "folder")
         if folder is not None:
             folder = correctPath(folder)
+        if location and folder:
+            raise HttpError(400, "Only one of 'index' or 'folder' may be specified")
         query =self._getStringOrList(data, "query")
         pathFilter = correctPath(self._getString(data, "pathFilter", ""))
         extensionFilter = self._getString(data, "extensionFilter", "")
@@ -461,10 +463,12 @@ class AgentRequestHandler(BaseHTTPRequestHandler):
 
     def _handleFileNameSearch(self) -> None:
         data = self._readJsonBody()
-        location = self._getOptionalString(data, "location")
+        location = _readRequestIndex(data)
         folder = self._getOptionalString(data, "folder")
         if folder is not None:
             folder = correctPath(folder)
+        if location and folder:
+            raise HttpError(400, "Only one of 'index' or 'folder' may be specified")
         query = self._getStringOrList(data, "query")
         pathFilter = correctPath(self._getString(data, "pathFilter", ""))
         caseSensitive = self._getBool(data, "caseSensitive", False)
@@ -503,6 +507,16 @@ class AgentRequestHandler(BaseHTTPRequestHandler):
             raise HttpError(400, str(e))
         self._lastResult = str(result.get("status", str(result)))
         self._sendJson(200, result)
+
+
+def _readRequestIndex(data: Dict[str, Any]) -> Optional[str]:
+    """Return the index name from a search request body."""
+    index = data.get("index")
+    if index is None:
+        return None
+    if not isinstance(index, str):
+        raise HttpError(400, "Field 'index' must be a string")
+    return index
 
 
 def _shouldRecordHistory(rawPath: str, normalisedPath: str) -> bool:

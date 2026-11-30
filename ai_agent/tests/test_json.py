@@ -21,7 +21,8 @@ Tests for JSON serialization, HTTP errors, and path separator correction.
 import os
 import unittest
 from typing import Any, Dict, List, cast
-from ..Server import HttpError, _contentResultToJson, _fileNameResultToJson, _hasExcludeFromHistory, _healthResponse, _historyToJson
+from ..Server import (HttpError, _contentResultToJson, _fileNameResultToJson, _hasExcludeFromHistory,
+                      _healthResponse, _historyToJson, _readRequestIndex)
 from ..ToolDescription import toolVersion
 from ..SearchProvider import ContentMatch, ContentSearchResult, FileSearchResult
 from ..AgentHistory import AgentHistory, HistoryEntry
@@ -140,6 +141,24 @@ class TestHttpError(unittest.TestCase):
         self.assertEqual(err.statusCode, 404)
         self.assertEqual(err.message, "Not found")
         self.assertEqual(str(err), "Not found")
+
+
+class TestReadRequestIndex(unittest.TestCase):
+    """Tests for the 'index' request field handling."""
+
+    def test_indexField(self) -> None:
+        self.assertEqual(_readRequestIndex({"index": "myproject"}), "myproject")
+
+    def test_nonStringIndexRejected(self) -> None:
+        with self.assertRaises(HttpError) as ctx:
+            _readRequestIndex({"index": 42})
+        self.assertEqual(ctx.exception.statusCode, 400)
+
+    def test_missingReturnsNone(self) -> None:
+        self.assertIsNone(_readRequestIndex({}))
+
+    def test_locationFieldIgnored(self) -> None:
+        self.assertIsNone(_readRequestIndex({"location": "myproject"}))
 
 
 class TestPathSeparatorCorrection(unittest.TestCase):

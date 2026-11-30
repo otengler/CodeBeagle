@@ -44,6 +44,14 @@ class TestPiExtension(unittest.TestCase):
         content = resolvePiExtension(_RESOURCE_DIR)
         self.assertIn("pi-version=${encodeURIComponent(PI_VERSION)}", content)
 
+    def test_backslashInDescriptionsEscaped(self) -> None:
+        # The query parameter example contains a regex \d. Inside the generated
+        # TypeScript string literal the backslash must be doubled, otherwise the
+        # TS parser reports an invalid escape sequence and the regex is lost.
+        content = resolvePiExtension(_RESOURCE_DIR)
+        self.assertIn(r"code <!\\d+!>", content)
+        self.assertNotIn(r"code <!\d+!>", content)
+
     def test_missingVersionDefaultsToOne(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "tool_desc.json")

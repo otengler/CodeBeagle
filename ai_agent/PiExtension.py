@@ -62,13 +62,23 @@ def resolvePiExtension(resourceDir: str, port: int = DEFAULT_PORT) -> str:
         content = content.replace(TEMPLATE_BASE_URL, baseUrl)
     return content
 
+def _escapeJsString(text: str) -> str:
+    """Escape text for embedding inside a double-quoted JS/TS string literal.
+
+    Descriptions may contain backslashes (e.g. the regex example '\\d').
+    Inserted verbatim these would be read as escape sequences by the TypeScript
+    parser (and '\\d' is invalid), so the backslash has to be doubled.
+    """
+    return json.dumps(text, ensure_ascii=False)[1:-1]
+
 def _replaceToolMarkers(content: str, descriptions: Dict[str, ToolDescription]) -> str:
     for toolName in PI_TOOL_NAMES:
         tool = descriptions[toolName]
         shortName = toolName.replace("codebeagle_", "").upper()
-        content = content.replace(f"__TOOL_DESC_{shortName}__", tool.desc)
-        content = content.replace(f"__PROMPT_SNIPPET_{shortName}__", tool.promptSnippet)
+        content = content.replace(f"__TOOL_DESC_{shortName}__", _escapeJsString(tool.desc))
+        content = content.replace(f"__PROMPT_SNIPPET_{shortName}__", _escapeJsString(tool.promptSnippet))
         content = content.replace(f'"__PROMPT_GUIDELINES_{shortName}__"', json.dumps(tool.promptGuidelines))
         for paramName, paramDesc in tool.params.items():
-            content = content.replace(f"__PARAM_DESC_{shortName}_{paramName.upper()}__", paramDesc)
+            content = content.replace(
+                f"__PARAM_DESC_{shortName}_{paramName.upper()}__", _escapeJsString(paramDesc))
     return content
