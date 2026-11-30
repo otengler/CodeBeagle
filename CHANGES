@@ -1,3 +1,13 @@
+1.4.3
+- Fixed OR search returning nothing when one of the terms had no match
+- Fixed a regression which slowed down regular searches
+- Fixed scroll wheel handling in the matches overview
+- Fixed selection color in configuration dialogs
+- Unified dark and light theme generation
+- Added macOS DMG package including a script to remove the quarantine flag
+- Improved AI agent tool descriptions and timeout hints
+- Added search documentation to the in-app help
+
 1.4.2
 - Bug fix: Checkboxes on update index dialog did not work properly
 
