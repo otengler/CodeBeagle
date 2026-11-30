@@ -1,11 +1,10 @@
 1.4.3
 - Fixed OR search returning nothing when one of the terms had no match
-- Fixed a regression which slowed down regular searches
 - Fixed scroll wheel handling in the matches overview
 - Fixed selection color in configuration dialogs
-- Unified dark and light theme generation
 - Added macOS DMG package including a script to remove the quarantine flag
 - Improved AI agent tool descriptions and timeout hints
+- AI agent searches now only use configured locations; folders outside any configured location are rejected with a hint instead of falling back to an on-the-fly scan
 - Added search documentation to the in-app help
 
 1.4.2
