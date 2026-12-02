@@ -59,6 +59,7 @@ class SettingsEditorDelegate(QStyledItemDelegate):
         self.infoFont.setBold(False)
         self.defaultLocationRow = -1
         self.defaultPixmap = QPixmap("resources/Default.png")
+        self.agentPixmap = QPixmap("resources/Agent.png")
         self.defaultPixmapSize = 20
 
     def setDefaultLocationRow(self, row: int) -> None:
@@ -102,17 +103,33 @@ class SettingsEditorDelegate(QStyledItemDelegate):
         nameRect = QRect(contentRect.left(), contentRect.top(), contentRect.width(), lineHeight)
         dirsRect = QRect(contentRect.left(), contentRect.top() + lineHeight, contentRect.width(), lineHeight)
         extRect = QRect(contentRect.left(), contentRect.top() + lineHeight * 2, contentRect.width(), lineHeight)
-        nameRect.setWidth(max(0, nameRect.width() - self.defaultPixmapSize - 6))
 
         location = index.data(Qt.ItemDataRole.UserRole+1)
+        showAgent = bool(location.apiAccess)
+        showDefault = index.row() == self.defaultLocationRow
 
-        # First line: the location name (bold) plus the default marker
+        # Reserve room for the status icons (agent access / default marker) at the end of the name line
+        iconsCount = (1 if showAgent else 0) + (1 if showDefault else 0)
+        nameRect.setWidth(max(0, nameRect.width() - iconsCount * (self.defaultPixmapSize + 4)))
+
+        # First line: the location name (bold) plus the status icons
         painter.setFont(self.boldFont)
         locationName = location.displayName()
-        if index.row() == self.defaultLocationRow:
+        if showDefault:
             locationName = locationName + self.tr(" (Default)")
-            painter.drawPixmap(nameRect.right() + 4, nameRect.center().y()-self.defaultPixmapSize//2 + 4, self.defaultPixmapSize, self.defaultPixmapSize, self.defaultPixmap)
         painter.drawText(nameRect, Qt.AlignmentFlag.AlignVCenter, painter.fontMetrics().elidedText(locationName, Qt.TextElideMode.ElideRight, nameRect.width()))
+
+        # Status icons are right aligned on the name line. The agent icon is placed
+        # to the left of the default marker.
+        iconY = nameRect.center().y() - self.defaultPixmapSize // 2 + 4
+        iconRight = contentRect.left() + contentRect.width()
+        if showDefault:
+            iconRight -= self.defaultPixmapSize
+            painter.drawPixmap(iconRight, iconY, self.defaultPixmapSize, self.defaultPixmapSize, self.defaultPixmap)
+            iconRight -= 4
+        if showAgent:
+            iconRight -= self.defaultPixmapSize
+            painter.drawPixmap(iconRight, iconY, self.defaultPixmapSize, self.defaultPixmapSize, self.agentPixmap)
 
         # Second line: directories
         if location.directories:
