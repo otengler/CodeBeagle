@@ -24,7 +24,6 @@ from PySide6.QtWidgets import QApplication, QStyledItemDelegate, QStyleOptionVie
 from fulltextindex.IndexConfiguration import IndexConfiguration, indexTypeInfo, IndexMode
 from tools.Config import Config
 import tools.FileTools as FileTools
-from tools.ElidedText import wrap_and_elide
 from dialogs import StackTraceMessageBox
 from dialogs.UserHintDialog import ButtonType,showUserHint
 from ai_agent.dialogs.AgentInstructionsDialog import AgentInstructionsDialog
@@ -44,7 +43,10 @@ To manually start the index update press the 'Update Index' button in the toolba
 """
 
 class SettingsEditorDelegate(QStyledItemDelegate):
-    itemHeight = 40
+    itemHeight = 70
+    tilePaddingHeight = 2
+    tileMargin = 3
+    tileRadius = 4
 
     def __init__(self, parent: Optional[QWidget]=None) -> None:
         super().__init__(parent)
@@ -53,6 +55,8 @@ class SettingsEditorDelegate(QStyledItemDelegate):
         else:
             self.boldFont = QFont(QApplication.font())
         self.boldFont.setBold(True)
+        self.infoFont = QFont(self.boldFont)
+        self.infoFont.setBold(False)
         self.defaultLocationRow = -1
         self.defaultPixmap = QPixmap("resources/Default.png")
         self.defaultPixmapSize = 20
@@ -64,38 +68,63 @@ class SettingsEditorDelegate(QStyledItemDelegate):
         if not painter:
             return
         
-        if style := QApplication.style():
-            style.drawPrimitive(QStyle.PrimitiveElement.PE_PanelItemViewItem, option, painter, cast(Optional[QWidget],self.parent()))
-
-        rect = QRect(option.rect)
-        rect.setHeight(self.itemHeight)
-        third = (rect.width()-12) // 3
-
-        rect1 = QRect(rect)
-        rect1.translate(12, 0)
-        rect1.setWidth(third-self.defaultPixmapSize)
-        rect2 = QRect(rect1)
-        rect2.translate(third+self.defaultPixmapSize, 0)
-        rect2.setWidth(third*2 - self.defaultPixmapSize - 12)
-
         painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+        tileRect = QRect(option.rect)
+        tileRect.setHeight(self.itemHeight)
+        tileRect.adjust(self.tileMargin, self.tileMargin, -self.tileMargin, -self.tileMargin)
+
+        # Draw a tile like background so that consecutive locations can be told apart
+        palette = option.palette
+        borderColor = palette.text().color()
+        borderColor.setAlpha(50)
+        if option.state & QStyle.StateFlag.State_Selected:
+            background = palette.highlight()
+            borderColor = palette.highlight().color()
+            textColor = palette.highlightedText().color()
+        elif option.state & QStyle.StateFlag.State_MouseOver:
+            background = palette.midlight()
+            textColor = palette.text().color()
+        else:
+            background = palette.alternateBase()
+            textColor = palette.text().color()
+
+        painter.setPen(borderColor)
+        painter.setBrush(background)
+        painter.drawRoundedRect(tileRect, self.tileRadius, self.tileRadius)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(textColor)
+
+        contentRect = QRect(tileRect)
+        contentRect.adjust(10, 0, -8, 0)
+        lineHeight = (contentRect.height() - self.tilePaddingHeight*2) // 3
+        nameRect = QRect(contentRect.left(), contentRect.top(), contentRect.width(), lineHeight)
+        dirsRect = QRect(contentRect.left(), contentRect.top() + lineHeight, contentRect.width(), lineHeight)
+        extRect = QRect(contentRect.left(), contentRect.top() + lineHeight * 2, contentRect.width(), lineHeight)
+        nameRect.setWidth(max(0, nameRect.width() - self.defaultPixmapSize - 6))
 
         location = index.data(Qt.ItemDataRole.UserRole+1)
 
-        if location.directories:
-            dirs = self.tr("Directories: ") + location.directoriesAsString()
-            if location.extensions:
-                dirs += " ("
-                dirs += self.tr("Extensions: ") + location.extensionsAsString()
-                dirs += ")"
-            wrap_and_elide(dirs, painter, rect2)
-
+        # First line: the location name (bold) plus the default marker
         painter.setFont(self.boldFont)
         locationName = location.displayName()
         if index.row() == self.defaultLocationRow:
             locationName = locationName + self.tr(" (Default)")
-            painter.drawPixmap(rect1.right(), rect1.center().y()-self.defaultPixmapSize//2, self.defaultPixmapSize, self.defaultPixmapSize, self.defaultPixmap)
-        painter.drawText(rect1, Qt.AlignmentFlag.AlignVCenter, painter.fontMetrics().elidedText(locationName, Qt.TextElideMode.ElideRight, rect1.width()))
+            painter.drawPixmap(nameRect.right() + 4, nameRect.center().y()-self.defaultPixmapSize//2 + 4, self.defaultPixmapSize, self.defaultPixmapSize, self.defaultPixmap)
+        painter.drawText(nameRect, Qt.AlignmentFlag.AlignVCenter, painter.fontMetrics().elidedText(locationName, Qt.TextElideMode.ElideRight, nameRect.width()))
+
+        # Second line: directories
+        if location.directories:
+            painter.setFont(self.infoFont)
+            dirs = self.tr("Directories: ") + location.directoriesAsString()
+            painter.drawText(dirsRect, Qt.AlignmentFlag.AlignVCenter, painter.fontMetrics().elidedText(dirs, Qt.TextElideMode.ElideRight, dirsRect.width()))
+
+        # Third line: extensions
+        if location.extensions:
+            painter.setFont(self.infoFont)
+            exts = self.tr("Extensions: ") + location.extensionsAsString()
+            painter.drawText(extRect, Qt.AlignmentFlag.AlignVCenter, painter.fontMetrics().elidedText(exts, Qt.TextElideMode.ElideRight, extRect.width()))
 
         painter.restore()
 
@@ -237,6 +266,14 @@ class SettingsDialog (QDialog):
         
         self.myLocations = LocationControl(self.ui.settingsItem,  self.ui.listViewLocations,  searchLocations, False)
         self.globalLocations = LocationControl(self.ui.globalSettingsItem,  self.ui.listViewGlobalLocations,  globalSearchLocations, True)
+
+        # The location list and the editor are separated by a splitter so that the
+        # user can resize the list. The editor keeps the larger share when the
+        # dialog is resized.
+        for splitter in (self.ui.splitterLocations, self.ui.splitterGlobalLocations):
+            splitter.setStretchFactor(0, 0)
+            splitter.setStretchFactor(1, 1)
+            splitter.setSizes([400, 480])
 
         # Connect the show excluded extensions button signal from settingsItem
         self.ui.settingsItem.showExcludedExtensionsClicked.connect(self.showExcludedExtensions)
