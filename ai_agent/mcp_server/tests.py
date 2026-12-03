@@ -33,7 +33,7 @@ import mcp_types as types
 from .client import ApiError, CodeBeagleClient, ServerUnreachable
 from .config import DEFAULT_BASE_URL, resolveBaseUrl
 from .server import CodeBeagleMCPServer
-from .types import ContentSearchInput, FileNameSearchInput, _FolderRequired, _IndexRequired
+from .types import ContentSearchInput, FileNameSearchInput, FileUpdateInput, _FolderRequired, _IndexRequired
 
 class _FakeResponse:
     """Minimal stand-in for urllib response objects."""
@@ -176,6 +176,20 @@ class TestCodeBeagleClient(unittest.TestCase):
             with self.assertRaises(ApiError):
                 self.client.getLocations()
 
+    def test_updateFileNoDeletionOmitsFlag(self) -> None:
+        with mock.patch("urllib.request.urlopen", return_value=_FakeResponse(b'{"updated": true}')) as urlopen:
+            self.client.updateFile("C:/x/main.py")
+        request = urlopen.call_args[0][0]
+        self.assertEqual(request.get_full_url(), "http://127.0.0.1:8080/api/v1/index/update")
+        self.assertEqual(json.loads(cast(bytes, request.data)), {"file": "C:/x/main.py"})
+
+    def test_updateFileDeletionSendsFlag(self) -> None:
+        with mock.patch("urllib.request.urlopen", return_value=_FakeResponse(b'{"updated": true}')) as urlopen:
+            self.client.updateFile("C:/x/main.py", isDeletion=True)
+        request = urlopen.call_args[0][0]
+        self.assertEqual(json.loads(cast(bytes, request.data)),
+                         {"file": "C:/x/main.py", "isDeletion": True})
+
 class TestInputTypes(unittest.TestCase):
     def test_contentSearchToHttpParams(self) -> None:
         params = ContentSearchInput(
@@ -248,6 +262,12 @@ class TestInputTypes(unittest.TestCase):
             FileNameSearchInput(query="*.py", location=_FolderRequired(folder="/src")).toHttpParams(),
         )
 
+    def test_fileUpdateInputDeletionDefaultsToFalse(self) -> None:
+        self.assertFalse(FileUpdateInput(file="/src/main.py").is_deletion)
+
+    def test_fileUpdateInputDeletion(self) -> None:
+        self.assertTrue(FileUpdateInput(file="/src/main.py", is_deletion=True).is_deletion)
+
     def test_limitBounds(self) -> None:
         with self.assertRaises(Exception):
             ContentSearchInput(query="x", location=_FolderRequired(folder="/src"), limit=0)
@@ -277,6 +297,7 @@ class TestMCPServer(unittest.TestCase):
         self.assertIn("query", schemas["codebeagle_content_search"]["required"])
         self.assertIn("query", schemas["codebeagle_file_search"]["required"])
         self.assertEqual(schemas["codebeagle_list_indexes"]["properties"], {})
+        self.assertIn("is_deletion", schemas["codebeagle_update_file"]["properties"])
         for tool in result.tools:
             self.assertTrue(tool.description)
 
@@ -380,6 +401,18 @@ class TestMCPServer(unittest.TestCase):
         serialized = json.dumps(schema)
         self.assertIn("\"type\": \"object\"", serialized)
         self.assertIn("\"type\": \"integer\"", serialized)
+
+    def test_updateFile(self) -> None:
+        self.client.updateFile.return_value = {"updated": True}
+        result = self._call("codebeagle_update_file", {"file": "/src/main.py"})
+        self.assertFalse(result.is_error)
+        self.client.updateFile.assert_called_once_with("/src/main.py", False)
+
+    def test_updateFileDeletion(self) -> None:
+        self.client.updateFile.return_value = {"updated": True}
+        result = self._call("codebeagle_update_file", {"file": "/src/main.py", "is_deletion": True})
+        self.assertFalse(result.is_error)
+        self.client.updateFile.assert_called_once_with("/src/main.py", True)
 
     def test_unknownTool(self) -> None:
         result = self._call("nope", {})

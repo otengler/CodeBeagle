@@ -269,6 +269,34 @@
             "description": "Update the index for a single file. The server resolves the correct index configuration based on the file's directory and extension.\n\n**Response:**\n```json\n{\n  \"index\": \"myproject\",\n  \"file\": \"C:/src/myproject/src/main.py\",\n  \"updated\": true\n}\n```\n\nReturns 404 if the file does not exist. Returns 400 if the file path does not fall under any configured index location."
           },
           "response": []
+        },
+        {
+          "name": "Delete Single File",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"file\": \"C:/src/myproject/src/main.py\",\n    \"isDeletion\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/index/update",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "index", "update"]
+            },
+            "description": "Remove a deleted file from the index. Set `isDeletion` to `true`; the file does not have to exist. Returns 400 if the file path does not fall under any configured index location."
+          },
+          "response": []
         }
       ]
     },

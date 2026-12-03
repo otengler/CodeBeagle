@@ -190,6 +190,39 @@ class TestIndexUpdaterUpdateFile(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_deleteFile(self) -> None:
+        """A deleted file should be removed from the index."""
+        config = self._makeConfig()
+        updater = IndexUpdater(self.dbPath)
+        updater.updateFile(config, self.filePath)
+
+        # Remove the file from disk and the index
+        os.unlink(self.filePath)
+        stats = UpdateStatistics()
+        updater.deleteFile(config, self.filePath, stats)
+        self.assertEqual(stats.nDeleted, 1)
+
+        # Verify the document and its associations are gone
+        conn = sqlite3.connect(self.dbPath)
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT fullpath FROM documents WHERE fullpath=?", (self.filePath,))
+            self.assertIsNone(cur.fetchone())
+            cur.execute("SELECT COUNT(*) FROM kw2doc")
+            self.assertEqual(cur.fetchone()[0], 0)
+            cur.execute("SELECT COUNT(*) FROM fileName2doc")
+            self.assertEqual(cur.fetchone()[0], 0)
+        finally:
+            conn.close()
+
+    def test_deleteFile_not_indexed(self) -> None:
+        """Deleting a file that is not indexed should change nothing."""
+        config = self._makeConfig()
+        updater = IndexUpdater(self.dbPath)
+        stats = UpdateStatistics()
+        updater.deleteFile(config, os.path.join(self.tmpDir, "never_indexed.py"), stats)
+        self.assertEqual(stats.nDeleted, 0)
+
 
 class TestSearchProviderUpdateFile(unittest.TestCase):
     """Tests for SearchProvider.updateFile()."""
@@ -286,6 +319,23 @@ class TestSearchProviderUpdateFile(unittest.TestCase):
                 os.rmdir(otherDir)
             except OSError:
                 pass
+
+    def test_updateFile_deletion(self) -> None:
+        """A deleted file should be removed from the index and report updated."""
+        result = self.provider.updateFile(self.filePath)
+        self.assertTrue(result["updated"])
+
+        os.unlink(self.filePath)
+        result = self.provider.updateFile(self.filePath, isDeletion=True)
+        self.assertTrue(result["updated"])
+        self.assertEqual(result["file"], self.filePath)
+        self.assertEqual(result["index"], "test_index")
+        self.assertIn("Deleted docs: 1", cast(str, result["detail"]))
+
+    def test_updateFile_deletion_unknown_file(self) -> None:
+        """Deleting a file that is not indexed should not report updated and must not raise."""
+        result = self.provider.updateFile(os.path.join(self.tmpDir, "never.py"), isDeletion=True)
+        self.assertFalse(result["updated"])
 
 
 class TestIndexUpdateEndpoint(unittest.TestCase):

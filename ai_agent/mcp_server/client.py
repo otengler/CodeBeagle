@@ -82,9 +82,12 @@ class CodeBeagleClient:
         """Run a file name search; see the HTTP API for the accepted fields."""
         return self.post("/api/v1/search/filename", params)
 
-    def updateFile(self, filePath: str) -> Dict[str, Any]:
-        """Update the CodeBeagle index for a single file."""
-        return self.post("/api/v1/index/update", {"file": filePath})
+    def updateFile(self, filePath: str, isDeletion: bool = False) -> Dict[str, Any]:
+        """Update or delete a single file in the CodeBeagle index."""
+        body: Dict[str, Any] = {"file": filePath}
+        if isDeletion:
+            body["isDeletion"] = True
+        return self.post("/api/v1/index/update", body)
 
     # ---- Internals ----
 

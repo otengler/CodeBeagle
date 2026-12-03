@@ -39,7 +39,7 @@ class SearchIndexResolver:
     def __init__(self, config: Config.Config) -> None:
         self._config = config
 
-    def resolveByFilePath(self, filePath: str) -> Optional[IndexConfiguration.IndexConfiguration]:
+    def resolveByFilePath(self, filePath: str, mustExist: bool = True) -> Optional[IndexConfiguration.IndexConfiguration]:
         """
         Find the index configuration that covers the given file path.
 
@@ -47,10 +47,15 @@ class SearchIndexResolver:
         match and index generation. Only configurations with apiAccess=True
         and that actually generate an index are considered.
 
+        Args:
+            filePath: Full path of the file to resolve.
+            mustExist: When True (default) the file must exist on disk. Set to
+                False to resolve the configuration for a deleted file path.
+
         Returns:
             The matching IndexConfiguration, or None if no configuration covers the file.
         """
-        if not os.path.isfile(filePath):
+        if mustExist and not os.path.isfile(filePath):
             return None
 
         extension = os.path.splitext(filePath)[1].lower()

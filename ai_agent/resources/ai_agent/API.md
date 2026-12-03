@@ -31,6 +31,11 @@ curl http://localhost:8080/api/v1/locations
 curl -X POST http://localhost:8080/api/v1/index/update \
   -H "Content-Type: application/json" \
   -d '{"file": "c:\\src\\project\\main.py"}'
+
+# Remove a deleted file from the index
+curl -X POST http://localhost:8080/api/v1/index/update \
+  -H "Content-Type: application/json" \
+  -d '{"file": "c:\\src\\project\\main.py", "isDeletion": true}'
 ```
 
 ## Base URL
@@ -313,13 +318,14 @@ Search for file names. Wildcard matching with `*` and `?` is always enabled.
 
 ### `POST /api/v1/index/update`
 
-Update the CodeBeagle full-text index for a single file. Use this after writing or modifying a file to make it immediately searchable.
+Update or delete the CodeBeagle full-text index entry for a single file. Use this after writing or modifying a file to make it immediately searchable, or after deleting a file to remove it from the index.
 
 **Request body:**
 
 ```json
 {
-  "file": "C:\\src\\project\\main.py"
+  "file": "C:\\src\\project\\main.py",
+  "isDeletion": false
 }
 ```
 
@@ -327,20 +333,22 @@ Update the CodeBeagle full-text index for a single file. Use this after writing 
 
 | Parameter | Type | Required | Default | Description |
 |-----------|------|----------|---------|-------------|
-| `file` | string | **yes** | — | Absolute path to the file to update in the index. Example: `C:\\src\\project\\main.cpp`. |
+| `file` | string | **yes** | — | Absolute path to the file to update or delete in the index. Example: `C:\\src\\project\\main.cpp`. |
+| `isDeletion` | bool | no | `false` | If `true`, the file was deleted and its index entry is removed instead of re-indexed. The file does not have to exist. |
 
 **Behaviour:**
 - The server finds the index configuration whose source directories cover the file path and whose extensions match the file.
-- The file is re-indexed for both content and file name search (depending on the index configuration).
+- When `isDeletion` is `false`: the file is re-indexed for both content and file name search (depending on the index configuration).
 - If the file is new, it is added to the index. If it already exists, its content tokens are refreshed.
 - If the file's content has not changed, the index is left unchanged.
+- When `isDeletion` is `true`: the document and its keyword and file name associations are removed from the index. The file no longer has to exist on disk. If the file was not indexed, nothing changes (`updated` is `false`).
 
 **Response:**
 
 ```json
 {
   "updated": true,
-  "detail": "New docs: 1, Updated docs: 0, Unchanged: 0",
+  "detail": "New docs: 1, Updated docs: 0, Deleted docs: 0, Unchanged: 0",
   "file": "C:\\src\\project\\main.py",
   "index": "myproject"
 }
@@ -350,13 +358,13 @@ Update the CodeBeagle full-text index for a single file. Use this after writing 
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `updated` | bool | `true` if the file was newly added or its content changed; `false` if unchanged. |
-| `detail` | string | Human-readable update statistics (`"New docs: N, Updated docs: N, Unchanged: N"`). |
-| `file` | string | The file path that was updated. |
+| `updated` | bool | `true` if the file was newly added, its content changed or it was deleted; `false` if nothing changed. |
+| `detail` | string | Human-readable update statistics (`"New docs: N, Updated docs: N, Deleted docs: N, Unchanged: N"`). |
+| `file` | string | The file path that was updated or deleted. |
 | `index` | string | The name of the index configuration used. |
 
 **Errors:**
-- `404` if the file does not exist.
+- `404` if `isDeletion` is `false` and the file does not exist.
 - `400` if no index configuration covers the file path.
 
 ---

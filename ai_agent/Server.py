@@ -496,15 +496,16 @@ class AgentRequestHandler(BaseHTTPRequestHandler):
         self._sendJson(200, _fileNameResultToJson(query, result))
 
     def _handleIndexUpdate(self) -> None:
-        """Handle POST /api/v1/index/update - update index for a single file."""
+        """Handle POST /api/v1/index/update - update or delete a single file in the index."""
         data = self._readJsonBody()
         filePath = self._getString(data, "file")
         if not filePath:
             raise HttpError(400, "Field 'file' must not be empty")
         filePath = correctPath(filePath)
+        isDeletion = self._getBool(data, "isDeletion", False)
 
         try:
-            result = self.server.provider.updateFile(filePath)
+            result = self.server.provider.updateFile(filePath, isDeletion=isDeletion)
         except FileNotFoundError as e:
             raise HttpError(404, str(e))
         except ValueError as e:

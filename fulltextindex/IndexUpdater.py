@@ -85,6 +85,7 @@ class UpdateStatistics:
         self.nNew: int = 0
         self.nUpdated: int = 0
         self.nUnchanged: int = 0
+        self.nDeleted: int = 0
 
     def incNew(self) -> None:
         self.nNew += 1
@@ -95,8 +96,11 @@ class UpdateStatistics:
     def incUnchanged(self) -> None:
         self.nUnchanged += 1
 
+    def incDeleted(self) -> None:
+        self.nDeleted += 1
+
     def __str__(self) -> str:
-        s = "New docs: %u, Updated docs: %u, Unchanged: %u"  % (self.nNew, self.nUpdated, self.nUnchanged)
+        s = "New docs: %u, Updated docs: %u, Deleted docs: %u, Unchanged: %u"  % (self.nNew, self.nUpdated, self.nDeleted, self.nUnchanged)
         return s
 
 class IndexUpdater (IndexDatabase):
@@ -222,6 +226,38 @@ class IndexUpdater (IndexDatabase):
             c.execute("DELETE FROM kw2doc WHERE docID = :docID", {"docID": docIdAndTimestamp[0]})
             c.execute("UPDATE documents SET timestamp=0 WHERE id=:id", {"id":docIdAndTimestamp[0]})
             self.__handleSingleFile(c, q, strFullPath, fileName, docIdAndTimestamp, mTime, indexType, None, statistics, kwCache)
+
+    def deleteFile(self, config: IndexConfiguration, strFullPath: str, statistics: Optional[UpdateStatistics] = None) -> None:
+        """
+        Remove a single file from the index.
+
+        Used when a file was deleted on disk. The document and all of its
+        associations (keywords, file name) are removed and orphaned keywords
+        and file names are cleaned up.
+
+        Args:
+            config: The index configuration that covers this file.
+            strFullPath: Full path to the deleted file.
+            statistics: Optional statistics object; nDeleted is incremented if
+                the file was present in the index.
+        """
+        c = self.conn.cursor()
+        q = self.conn.cursor()
+
+        with self.conn:
+            q.execute("SELECT id FROM documents WHERE fullpath=:fp", {"fp": strFullPath})
+            row = q.fetchone()
+            if row is None:
+                return
+            docID = cast(int, row[0])
+            c.execute("DELETE FROM kw2doc WHERE docID=:docID", {"docID": docID})
+            c.execute("DELETE FROM fileName2doc WHERE docID=:docID", {"docID": docID})
+            c.execute("DELETE FROM documentInIndex WHERE docID=:docID", {"docID": docID})
+            c.execute("DELETE FROM documents WHERE id=:docID", {"docID": docID})
+            c.execute("DELETE FROM keywords WHERE id NOT IN (SELECT kwID FROM kw2doc)")
+            c.execute("DELETE FROM fileName WHERE id NOT IN (SELECT fileNameID FROM fileName2doc)")
+            if statistics:
+                statistics.incDeleted()
 
     def __updateFile(self, c: sqlite3.Cursor, q: sqlite3.Cursor, docID: int, strFullPath: str, kwCache: dict[str, int]) -> None:
         # Delete old associations

@@ -387,7 +387,7 @@ class SearchProvider:
                 lines.append(lineIndex.getLine(i).strip())
         return lines
 
-    def updateFile(self, filePath: str) -> Dict[str, object]:
+    def updateFile(self, filePath: str, isDeletion: bool = False) -> Dict[str, object]:
         """
         Update the index for a single file.
 
@@ -396,22 +396,28 @@ class SearchProvider:
         Only index configurations with apiAccess=True are considered.
 
         Args:
-            filePath: Full path to the file to update.
+            filePath: Full path to the file to update or delete.
+            isDeletion: When True the file was deleted on disk and is removed
+                from the index instead of being re-indexed. The file path then
+                does not have to exist.
 
         Returns:
             Dict with keys:
-              - "updated": True if the file was updated, False if unchanged.
+              - "updated": True if the file was updated, added or deleted,
+                False if nothing changed.
               - "detail": Description of the update result.
               - "file": The file path that was updated.
               - "index": The name of the index configuration used.
 
         Raises:
-            FileNotFoundError: If filePath does not exist.
+            FileNotFoundError: If isDeletion is False and filePath does not exist.
         """
-        if not os.path.isfile(filePath):
-            raise FileNotFoundError(f"File not found: {filePath}")
-
-        matchingConf = self._indexResolver.resolveByFilePath(filePath)
+        if isDeletion:
+            matchingConf = self._indexResolver.resolveByFilePath(filePath, mustExist=False)
+        else:
+            if not os.path.isfile(filePath):
+                raise FileNotFoundError(f"File not found: {filePath}")
+            matchingConf = self._indexResolver.resolveByFilePath(filePath)
 
         if matchingConf is None:
             return {
@@ -422,10 +428,13 @@ class SearchProvider:
 
         updater = IndexUpdater(matchingConf.indexdb)
         stats = UpdateStatistics()
-        updater.updateFile(matchingConf, filePath, stats)
+        if isDeletion:
+            updater.deleteFile(matchingConf, filePath, stats)
+        else:
+            updater.updateFile(matchingConf, filePath, stats)
 
         detail = str(stats)
-        updated = stats.nUpdated > 0 or stats.nNew > 0
+        updated = stats.nUpdated > 0 or stats.nNew > 0 or stats.nDeleted > 0
 
         return {
             "updated": updated,

@@ -303,9 +303,14 @@ export default function (pi: ExtensionAPI) {
     promptGuidelines: "__PROMPT_GUIDELINES_UPDATE_FILE__",
     parameters: Type.Object({
       file: Type.String({ description: "__PARAM_DESC_UPDATE_FILE_FILE__" }),
+      isDeletion: Type.Optional(Type.Boolean({ description: "__PARAM_DESC_UPDATE_FILE_ISDELETION__" })),
     }),
     async execute(_toolCallId: any, params: any, signal: any) {
-      const result = await callApi("/api/v1/index/update", "POST", { file: params.file }, signal);
+      const requestBody: any = { file: params.file };
+      if (params.isDeletion) {
+        requestBody.isDeletion = true;
+      }
+      const result = await callApi("/api/v1/index/update", "POST", requestBody, signal);
       const body = JSON.stringify(result, null, 2);
       return {
         content: [{ type: "text", text: body }],

@@ -52,6 +52,11 @@ class TestPiExtension(unittest.TestCase):
         self.assertIn(r"code <!\\d+!>", content)
         self.assertNotIn(r"code <!\d+!>", content)
 
+    def test_updateFileIsDeletionParam(self) -> None:
+        content = resolvePiExtension(_RESOURCE_DIR)
+        self.assertIn("isDeletion", content)
+        self.assertNotIn("__PARAM_DESC_UPDATE_FILE_ISDELETION__", content)
+
     def test_missingVersionDefaultsToOne(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "tool_desc.json")

@@ -168,6 +168,10 @@ class FileUpdateInput(BaseModel):
     file: str = Field(
         description=toolDesc("codebeagle_update_file").param("file")
     )
+    is_deletion: bool = Field(
+        default=False,
+        description=toolDesc("codebeagle_update_file").param("isDeletion"),
+    )
 
 
 def _dropNone(data: Dict[str, Any]) -> Dict[str, Any]:

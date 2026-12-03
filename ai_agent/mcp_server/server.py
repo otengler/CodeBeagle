@@ -139,7 +139,7 @@ class CodeBeagleMCPServer:
         return self.client.searchFileName(input_.toHttpParams())
 
     def _updateFile(self, input_: FileUpdateInput) -> Dict[str, Any]:
-        return self.client.updateFile(input_.file)
+        return self.client.updateFile(input_.file, input_.is_deletion)
 
 # ---- Result formatting helpers ----
 
