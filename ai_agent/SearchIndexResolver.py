@@ -116,7 +116,7 @@ class SearchIndexResolver:
                 if conf.displayName() == location:
                     return conf
 
-            raise ValueError(f"Search location '{location}' not found")
+            raise ValueError(f"Search location '{location}' not found. Use codebeagle_list_indexes to see the available search locations.")
 
         if folder:
             # Resolve by folder: find all locations whose source directory

@@ -167,6 +167,10 @@ class AgentRequestHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _sendError(self, statusCode: int, message: str) -> None:
+        # Record the reason so that failed requests show it in the history dialog
+        # (otherwise the results column would stay empty for e.g. index/folder/
+        # extension mismatches reported as 404).
+        self._lastResult = message
         self._sendJson(statusCode, {"error": message})
 
     def _sendCorsHeaders(self) -> None:
