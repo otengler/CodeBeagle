@@ -56,6 +56,9 @@ jobs:
       with:
         name: CodeBeagle.MacOS.${{ steps.get_version.outputs.version }}.dmg
         path: build/CodeBeagle.MacOS.${{ steps.get_version.outputs.version }}.dmg
+    - name: Package macOS DMG
+      if: startsWith(github.ref, 'refs/tags/')
+      run: mv build/CodeBeagle.MacOS.${{ steps.get_version.outputs.version }}.dmg .
     - name: Attach to release
       if: startsWith(github.ref, 'refs/tags/')
       env:
