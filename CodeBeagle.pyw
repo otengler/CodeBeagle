@@ -24,7 +24,7 @@ FileTools.switchToAppDir()
 
 import os, sys, subprocess, shutil, logging
 from typing import Optional
-from PySide6.QtCore import QSettings, Slot, Qt
+from PySide6.QtCore import QSettings, QTimer, Slot, Qt
 from PySide6.QtGui import QCloseEvent, QColor
 from PySide6.QtWidgets import QApplication, QMainWindow, QMessageBox
 from dialogs.UserHintDialog import ButtonType, hintWouldBeShown, showUserHint
@@ -40,6 +40,7 @@ from MsiUpdate import isUpdating
 from SourceViewer import SourceViewer
 from Ui_MainWindow import Ui_MainWindow
 from tools.CustomFont import installCustomFont
+from tools.WindowTools import bringWindowToForeground
 
 def main() -> None:
     setupLogging("codebeagle.log")
@@ -77,6 +78,11 @@ def main() -> None:
 
     wnd = MainWindow()
     wnd.show()
+    # The MSI starts CodeBeagle with --foreground. Windows does not let a process
+    # that was launched by the installer take the foreground by itself, so do it
+    # explicitly once the installer window has gone away.
+    if "--foreground" in sys.argv:
+        QTimer.singleShot(500, lambda: bringWindowToForeground(wnd))
     sys.exit(app.exec())
 
 def configureTheme(app: QApplication) -> None: 
@@ -167,6 +173,7 @@ class MainWindow(QMainWindow):
     def newerVersionFound(self, version: str) -> None:
         # The About dialog shows the update and, for an MSI installation, offers to
         # install it. This replaces the former popup message box.
+        logging.info("Update: update check found version %s, opening the About dialog", version)
         self.ui.tabWidget.showAboutForUpdate(version)
 
     def __restoreGeometryAndState(self) -> None:

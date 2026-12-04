@@ -37,6 +37,7 @@ portable app.
 | 9 | CI | `.github/workflows/windows-build.yml` installs WiX, builds the MSI, uploads it as an artifact, and attaches it to the tag release next to the ZIP. |
 | 10 | User data | Never touched. The app writes to `%LOCALAPPDATA%\CodeBeagle`; the MSI only owns `Program Files\CodeBeagle`. |
 | 11 | Self-update | The About dialog shows a highlighted update panel with an "Update now" button (MSI only). It downloads the MSI → runs `msiexec` → quits. No popup message box; the dialog opens automatically when a newer version is found. See "Self-update" below. |
+| 12 | Auto-start | After a **fresh** install the MSI starts CodeBeagle (immediate custom action after `InstallFinalize`, non-elevated). It does **not** start on upgrade — the self-update helper restarts the app instead. See "Auto-start" below. |
 
 ## Why WiX and not cx_Freeze's built-in `bdist_msi`
 
@@ -251,6 +252,95 @@ directory (also when the install failed/rolled back or UAC was cancelled, so the
 user is not left without a running app). No signature is verified beyond HTTPS to
 the fixed GitHub URL.
 
+## Auto-start after installation
+
+The MSI starts CodeBeagle once the install has finished, but only for a fresh
+install:
+
+```xml
+<CustomAction Id="LaunchApplication"
+              FileRef="CodeBeagleExe"
+              ExeCommand="--foreground"
+              Execute="immediate"
+              Impersonate="yes"
+              Return="asyncNoWait" />
+<InstallExecuteSequence>
+  <Custom Action="LaunchApplication" After="InstallFinalize"
+          Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED" />
+</InstallExecuteSequence>
+```
+
+- `CodeBeagle.exe` is **excluded from the `<Files>` harvest** (child
+  `<Exclude Files="$(var.SrcRoot)\CodeBeagle.exe" />`) and authored by hand as
+  component `MainExecutable` / `File Id="CodeBeagleExe"` so the custom action can
+  reference it (`FileRef` → MSI type 2, full path, so `FileTools.getAppDir()`
+  still resolves).
+- `Immediate` custom actions always impersonate the invoking user, so the app is
+  started **non-elevated**.
+- The `--foreground` argument tells CodeBeagle that it was started by the
+  installer. Windows' foreground lock would otherwise leave the new window behind
+  the installer (only the taskbar button flashes), so on startup the app calls
+  `ShowWindow`/`SetForegroundWindow` from a short timer, attaching to the
+  foreground thread (`tools/WindowTools.py: bringWindowToForeground`).
+- The condition skips upgrades (`WIX_UPGRADE_DETECTED` is set by `MajorUpgrade`
+  when an older version is present) and uninstall/repair (`Installed`). During a
+  self-update the installer helper (`MsiUpdate.py`) restarts the app instead, so
+  there is no double launch.
+
+## Offline update test (two MSIs)
+
+`MsiUpdate.downloadMsi` honors the environment variable
+`CODEBEAGLE_MSI_UPDATE_DIR`. When it points to a directory, the MSI is copied
+from there instead of downloaded from GitHub (the file must be named
+`CodeBeagle.Windows.<version>.msi`). This exercises the full update without
+publishing a release.
+
+Build the two versions (the frozen payload must contain the update code):
+
+```powershell
+# 1. VERSION.local must be 1.4.2, then build the frozen payload.
+#    Activate the venv first: build-windows-freeze.ps1 does not do it itself and
+#    the system Python produces a payload without PySide6.
+& .\.venv\Scripts\Activate.ps1
+.\build-scripts\build-windows-freeze.ps1          # -> build\CodeBeagle (VERSION 1.4.2)
+.\build-scripts\build-windows-msi.ps1             # -> build\CodeBeagle.Windows.1.4.2.msi
+
+# 2. Second payload with VERSION 1.4.3 and its MSI
+Copy-Item build\CodeBeagle build\CodeBeagle-1.4.3 -Recurse
+'{ "local": "1.4.3", "version": "1.4.3" }' | Set-Content build\CodeBeagle-1.4.3\VERSION
+wix build -arch x64 -d Version=1.4.3.0 `
+    -d "SrcRoot=$((Resolve-Path build\CodeBeagle-1.4.3).Path)" `
+    -d "IconPath=$((Resolve-Path resources.src\CodeBeagle.ico).Path)" `
+    -o build\CodeBeagle.Windows.1.4.3.msi build-scripts\CodeBeagle.wxs
+
+# 3. Local update source for the running 1.4.2 app
+New-Item -ItemType Directory -Force build\update-test
+Copy-Item build\CodeBeagle.Windows.1.4.3.msi build\update-test\
+```
+
+Test:
+
+```powershell
+# 1. Install the OLD version (UAC prompt). It auto-starts CodeBeagle when done;
+#    close that instance (it does not see the local update source below).
+msiexec /i build\CodeBeagle.Windows.1.4.2.msi
+
+# 2. Force the update check to run on the next start (otherwise it only runs
+#    every updateCheckPeriod days)
+reg delete "HKCU\Software\OTE\CodeBeagle" /v lastUpdateCheck /f
+
+# 3. Launch the installed app with the local update source. The MSI-started app
+#    does not inherit a variable set in this shell, so launch the exe from here.
+$env:CODEBEAGLE_MSI_UPDATE_DIR = "C:\src\CodeBeagle\build\update-test"
+& "$env:ProgramFiles\CodeBeagle\CodeBeagle.exe"
+```
+
+The 1.4.2 app checks the remote `VERSION` (GitHub `main`, currently `1.4.3`),
+opens the About dialog automatically with the highlighted update panel, and
+"Update now" copies the local 1.4.3 MSI, runs `msiexec` (UAC) and restarts
+CodeBeagle as 1.4.3 (which then finds no newer version). Uninstall with
+`msiexec /x build\CodeBeagle.Windows.1.4.3.msi`.
+
 ## Build flow (local, on Windows)
 
 ```powershell
@@ -350,6 +440,7 @@ CI: run `windows-build.yml` via `workflow_dispatch` → both artifacts exist; pu
 UpgradeCode            = 3D424583-B391-41DA-9C17-8D48F6D7F564
 StartMenuShortcut GUID = 9C2CCE52-01BE-4F2B-879E-F341A550BFBF
 InstallRegistry GUID   = 7F90E4FC-3FEF-4573-AA3D-CEEA996D5111
+MainExecutable GUID    = 9AB5B23F-F503-4DD5-BFC0-C0D7FE68C415
 ```
 
 ## Build result / notes

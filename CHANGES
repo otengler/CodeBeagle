@@ -1,3 +1,6 @@
+1.4.4
+- AI agent update_file tool supports isDeletion to remove a deleted file from the index
+
 1.4.3
 - Fixed OR search returning nothing when one of the terms had no match
 - Fixed scroll wheel handling in the matches overview

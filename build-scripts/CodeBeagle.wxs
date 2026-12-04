@@ -40,9 +40,14 @@
       <Directory Id="AppMenuFolder" Name="CodeBeagle" />
     </StandardDirectory>
 
-    <!-- One component per file in the frozen folder. -->
+    <!--
+      One component per file in the frozen folder. CodeBeagle.exe is excluded and
+      authored by hand so it can be referenced by the launch custom action.
+    -->
     <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
-      <Files Include="$(var.SrcRoot)\**" />
+      <Files Include="$(var.SrcRoot)\**">
+        <Exclude Files="$(var.SrcRoot)\CodeBeagle.exe" />
+      </Files>
     </ComponentGroup>
 
     <!--
@@ -55,6 +60,9 @@
                        Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
         <RegistryValue Root="HKLM" Key="Software\OTE\CodeBeagle" Name="Version"
                        Type="string" Value="[ProductVersion]" />
+      </Component>
+      <Component Id="MainExecutable" Guid="9AB5B23F-F503-4DD5-BFC0-C0D7FE68C415">
+        <File Id="CodeBeagleExe" Source="$(var.SrcRoot)\CodeBeagle.exe" KeyPath="yes" />
       </Component>
     </DirectoryRef>
 
@@ -70,10 +78,29 @@
       </Component>
     </DirectoryRef>
 
+    <!--
+      Start CodeBeagle after a fresh installation. It is intentionally NOT started
+      after an upgrade: during a self-update the installer helper (MsiUpdate.py)
+      restarts the application. WIX_UPGRADE_DETECTED is set by MajorUpgrade when
+      an older version is present. Impersonate="yes" runs it as the user, not
+      elevated.
+    -->
+    <CustomAction Id="LaunchApplication"
+                  FileRef="CodeBeagleExe"
+                  ExeCommand="--foreground"
+                  Execute="immediate"
+                  Impersonate="yes"
+                  Return="asyncNoWait" />
+    <InstallExecuteSequence>
+      <Custom Action="LaunchApplication" After="InstallFinalize"
+              Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED" />
+    </InstallExecuteSequence>
+
     <Feature Id="Main" Title="CodeBeagle" Level="1" AllowAbsent="no">
       <ComponentGroupRef Id="AppFiles" />
       <ComponentRef Id="StartMenuShortcut" />
       <ComponentRef Id="InstallRegistry" />
+      <ComponentRef Id="MainExecutable" />
     </Feature>
   </Package>
 </Wix>

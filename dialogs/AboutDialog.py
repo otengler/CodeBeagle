@@ -74,27 +74,33 @@ class AboutDialog(QDialog):
         self.ui.frameUpdate.show()
 
     def __updateNow(self) -> None:
+        logging.info("Update: 'Update now' clicked (version=%s)", self.__newerVersion)
         if not self.__newerVersion:
+            logging.warning("Update: no newer version known, ignoring")
             return
         msiPath: Optional[str] = None
         try:
             msiPath = execute(self, downloadMsi, self.__newerVersion, bEnableCancel=True, hasProgress=True)
         except DownloadCancelled:
+            logging.info("Update: download cancelled by the user")
             return
         except Exception:
-            logging.error("Failed to download the update: " + exceptionAsString())
+            logging.error("Update: failed to download: " + exceptionAsString())
         if not msiPath:
+            logging.error("Update: no MSI available for version %s", self.__newerVersion)
             QMessageBox.warning(self, self.tr("Update failed"),
                                 self.tr("The update could not be downloaded. "
                                         "Please visit the download page."))
             return
+        logging.info("Update: MSI ready at %s, starting installer", msiPath)
         try:
             launchInstaller(msiPath)
         except Exception:
-            logging.error("Failed to start the update installer: " + exceptionAsString())
+            logging.error("Update: failed to start the installer: " + exceptionAsString())
             QMessageBox.warning(self, self.tr("Update failed"),
                                 self.tr("The update installer could not be started."))
             return
+        logging.info("Update: installer started, closing CodeBeagle")
         # The application must terminate so the installer can replace the files.
         # The close is handled by the caller of exec().
         self.updateStarted = True
