@@ -1,5 +1,7 @@
 1.4.4
 - AI agent update_file tool supports isDeletion to remove a deleted file from the index
+- Index configuration dialog now list available indexes on left side
+- MSI with self update
 
 1.4.3
 - Fixed OR search returning nothing when one of the terms had no match

@@ -27,7 +27,7 @@ Edit `VERSION` (repo root) and set **both** fields to the new release number:
 - `version` → read by the in-app update checker from `main/VERSION`; this is what tells
   existing users a newer release exists.
 
-### 2. (Optional) Add a `CHANGES` entry
+### 2. Add a `CHANGES` entry
 
 Add an entry at the top of `CHANGES` for the new version. The release body for the
 version is extracted from this section by `tools/ReleaseNotes.py`; auto-generated notes
