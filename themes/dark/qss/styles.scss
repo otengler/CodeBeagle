@@ -2215,12 +2215,14 @@ PlotWidget {
 /* Update notification panel in the About dialog ---------------------------
 
 --------------------------------------------------------------------------- */
-QFrame[updatePanel=true] {
+/* Match the specificity of the generic .QFrame[frameShape="0"] rule above so
+   the panel border is not overridden by its transparent NoFrame border. */
+.QFrame[updatePanel=true] {
     background-color: $COLOR_UPDATE_BACKGROUND;
     border: 1px solid $COLOR_UPDATE_BORDER;
     border-radius: $SIZE_BORDER_RADIUS;
 }
 
-QFrame[updatePanel=true] QLabel {
+.QFrame[updatePanel=true] QLabel {
     background-color: transparent;
 }

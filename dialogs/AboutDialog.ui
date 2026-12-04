@@ -87,7 +87,7 @@ by the Free Software Foundation, either version 3 of the License, or
            </property>
           </widget>
          </item>
-         <item>
+         <item alignment="Qt::AlignHCenter">
           <widget class="QPushButton" name="updateNowButton">
            <property name="text">
             <string>Update now</string>

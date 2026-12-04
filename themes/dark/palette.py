@@ -23,7 +23,7 @@ class DarkPalette:
     COLOR_SELECTION_DARK = '#14506E'
 
     # Update notification panel (About dialog)
-    COLOR_UPDATE_BACKGROUND = '#3f3500'
+    COLOR_UPDATE_BACKGROUND = '#382f02'
     COLOR_UPDATE_BORDER = '#c9a227'
 
     OPACITY_TOOLTIP = 230

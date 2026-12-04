@@ -25,8 +25,8 @@ class LightPalette:
     COLOR_BUTTON_BORDER = '#8f8f91'
 
     # Update notification panel (About dialog)
-    COLOR_UPDATE_BACKGROUND = '#fff3cd'
-    COLOR_UPDATE_BORDER = '#e0a800'
+    COLOR_UPDATE_BACKGROUND = '#DED9CC'
+    COLOR_UPDATE_BORDER = '#c99929'
 
     # Path visualizer
     COLOR_PATH_NEW = '#323232'
