@@ -14,3 +14,17 @@ QListView::item:selected {
     background-color: $COLOR_SELECTION_BACKGROUND;
     color: $COLOR_SELECTION_FOREGROUND;
 }
+
+/* Update notification panel in the About dialog ---------------------------
+
+--------------------------------------------------------------------------- */
+
+QFrame[updatePanel=true] {
+    background-color: $COLOR_UPDATE_BACKGROUND;
+    border: 1px solid $COLOR_UPDATE_BORDER;
+    border-radius: 4px;
+}
+
+QFrame[updatePanel=true] QLabel {
+    background-color: transparent;
+}

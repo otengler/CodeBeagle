@@ -2210,3 +2210,17 @@ PlotWidget {
     /* Fix cut labels in plots #134 */
     padding: 0px;
 }
+
+
+/* Update notification panel in the About dialog ---------------------------
+
+--------------------------------------------------------------------------- */
+QFrame[updatePanel=true] {
+    background-color: $COLOR_UPDATE_BACKGROUND;
+    border: 1px solid $COLOR_UPDATE_BORDER;
+    border-radius: $SIZE_BORDER_RADIUS;
+}
+
+QFrame[updatePanel=true] QLabel {
+    background-color: transparent;
+}

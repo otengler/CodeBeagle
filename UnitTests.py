@@ -29,7 +29,8 @@ testmodules = [
     'fulltextindex.Query',
     'fulltextindex.CommentDetection',
     'fulltextindex.testsuite',
-    'BookmarkStorage'
+    'BookmarkStorage',
+    'MsiUpdate'
     ]
 
 agentTestmodules = [

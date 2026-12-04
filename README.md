@@ -12,6 +12,8 @@ Download here: https://github.com/otengler/CodeBeagle/releases/latest
 
 Visual Studio C++ runtime (x64) is a prerequisite on Windows. Fetch it from here if needed: https://aka.ms/vc14/vc_redist.x64.exe
 
+On Windows you can either use the portable ZIP (unpack and run) or the `CodeBeagle.Windows.<version>.msi` installer, which installs to `Program Files`, adds a Start Menu entry and registers in Add/Remove Programs. MSI installations can update themselves: when a newer version is available they download its MSI and start the installation, closing CodeBeagle while it runs.
+
 # Features
 - Lightning fast code search
 - Indexes multiple directories, lets you choose file extensions to index

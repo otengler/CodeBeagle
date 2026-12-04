@@ -59,16 +59,42 @@ by the Free Software Foundation, either version 3 of the License, or
        </widget>
       </item>
       <item>
-       <widget class="QLabel" name="labelUpdateAvailable">
-        <property name="text">
-         <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Update to version {version} available: &lt;/p&gt;&lt;p&gt;&lt;a href=&quot;https://github.com/otengler/CodeBeagle/releases&quot;&gt;&lt;span style='color: {linkColor}'&gt;https://github.com/otengler/CodeBeagle/releases&lt;/span&gt;&lt;/a&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+       <widget class="QFrame" name="frameUpdate">
+        <property name="frameShape">
+         <enum>QFrame::NoFrame</enum>
         </property>
-        <property name="openExternalLinks">
+        <property name="updatePanel" stdset="0">
          <bool>true</bool>
         </property>
-        <property name="textInteractionFlags">
-         <set>Qt::TextBrowserInteraction</set>
-        </property>
+        <layout class="QVBoxLayout" name="updateLayout">
+         <item>
+          <widget class="QLabel" name="labelUpdateAvailable">
+           <property name="text">
+            <string>Update to version {version} available</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="labelReleaseLink">
+           <property name="text">
+            <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;a href=&quot;https://github.com/otengler/CodeBeagle/releases&quot;&gt;&lt;span style='color: {linkColor}'&gt;https://github.com/otengler/CodeBeagle/releases&lt;/span&gt;&lt;/a&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+           </property>
+           <property name="openExternalLinks">
+            <bool>true</bool>
+           </property>
+           <property name="textInteractionFlags">
+            <set>Qt::TextBrowserInteraction</set>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="updateNowButton">
+           <property name="text">
+            <string>Update now</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
        </widget>
       </item>
      </layout>

@@ -16,4 +16,9 @@ if (Test-Path $zipFileName) {
 }
 
 Compress-Archive -Path "build\CodeBeagle" -DestinationPath $zipFileName
-echo "Created $zipFileName"  
+echo "Created $zipFileName"
+
+#
+# Build the MSI installer from the same frozen folder
+#
+& "$PSScriptRoot\build-windows-msi.ps1"

@@ -21,7 +21,7 @@ import sys
 from typing import List, Optional, cast
 from PySide6.QtCore import Qt, Signal, Slot, QTimer
 from PySide6.QtGui import QKeySequence, QAction
-from PySide6.QtWidgets import QWidget, QHBoxLayout, QLabel, QToolTip, QPushButton
+from PySide6.QtWidgets import QApplication, QWidget, QHBoxLayout, QLabel, QToolTip, QPushButton
 from widgets.LeaveLastTabWidget import LeaveLastTabWidget
 from widgets.AnimatedProgressWidget import AnimatedProgressWidget
 from tools import FileTools
@@ -220,9 +220,21 @@ class SearchPageTabWidget (LeaveLastTabWidget):
 
     @Slot()
     def openAbout(self) -> None:
+        self.__showAbout(None)
+
+    def showAboutForUpdate(self, version: str) -> None:
+        """Open the About dialog with a known newer version (shown as an update)."""
+        self.__showAbout(version)
+
+    def __showAbout(self, version: Optional[str]) -> None:
         from dialogs.AboutDialog import AboutDialog
-        aboutDialog = AboutDialog(self)
+        aboutDialog = AboutDialog(self, version)
         aboutDialog.exec()
+        if aboutDialog.updateStarted:
+            # The update was started. Terminate CodeBeagle so the installer can
+            # replace the files (the main window skips its close prompts then).
+            QApplication.closeAllWindows()
+            QApplication.quit()
 
     @Slot(list)
     def triggerIndexUpdate (self,  updateDisplayNames: List[str]) -> None:

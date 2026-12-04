@@ -17,24 +17,35 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 """
 
 import sys
-from PySide6.QtWidgets import QDialog, QApplication, QWidget
+import logging
+from PySide6.QtWidgets import QDialog, QApplication, QWidget, QMessageBox
 from PySide6 import QtCore
 import AppConfig
 from typing import Optional
 from .Ui_AboutDialog import Ui_AboutDialog
 from UpdateCheck import UpdateCheck
+from MsiUpdate import isMsiInstall, downloadMsi, launchInstaller, DownloadCancelled
+from tools.AsynchronousTask import execute
+from tools.ExceptionTools import exceptionAsString
 
 class AboutDialog(QDialog):
-    def __init__(self, parent: Optional[QWidget]) -> None:
+    def __init__(self, parent: Optional[QWidget], knownVersion: Optional[str] = None) -> None:
         super().__init__(parent)
+        # True once an update was started and the application should terminate.
+        self.updateStarted = False
+        self.__newerVersion: Optional[str] = None
+        self.updateCheck: Optional[UpdateCheck] = None
         self.ui = Ui_AboutDialog()
         self.ui.setupUi(self)  # type: ignore[no-untyped-call]
-        self.ui.labelUpdateAvailable.hide()
+        self.ui.frameUpdate.hide()
+        self.ui.updateNowButton.clicked.connect(self.__updateNow)
         version = sys.version_info
         pythonAndQt = " (Python %u.%u.%u, Qt %s)" % (version.major, version.minor, version.micro, QtCore.qVersion())
         self.ui.labelVersion.setText(self.tr("Version") + " " + AppConfig.appVersion + pythonAndQt)
         self.ui.labelGitHub.setText(self.ui.labelGitHub.text().replace("{linkColor}", self.__linkColor()))
         self.setProperty("shadeBackground", True) # fill background with gradient as defined in style sheet
+        if knownVersion:
+            self.__newerVersionFound(knownVersion)
         self.__checkForUpdate()
 
     @staticmethod
@@ -46,12 +57,48 @@ class AboutDialog(QDialog):
         self.updateCheck.newerVersionFound.connect(self.__newerVersionFound)
         self.updateCheck.checkForUpdates(forceCheck=True)
 
+    def done(self, result: int) -> None:
+        # Stop the update check thread before the dialog goes away (covers accept,
+        # reject and the window close button).
+        if self.updateCheck:
+            self.updateCheck.shutdownUpdateCheck()
+        super().done(result)
+
     def __newerVersionFound(self, version: str) -> None:
-        text = self.ui.labelUpdateAvailable.text()
-        text = text.replace("{version}", version)
-        text = text.replace("{linkColor}", self.__linkColor())
-        self.ui.labelUpdateAvailable.setText(text)
-        self.ui.labelUpdateAvailable.show()
+        self.__newerVersion = version
+        self.ui.labelUpdateAvailable.setText(self.tr("Update to version %s available") % version)
+        self.ui.labelReleaseLink.setText(
+            self.ui.labelReleaseLink.text().replace("{linkColor}", self.__linkColor()))
+        # Only an MSI installation can download and install the update itself.
+        self.ui.updateNowButton.setVisible(isMsiInstall())
+        self.ui.frameUpdate.show()
+
+    def __updateNow(self) -> None:
+        if not self.__newerVersion:
+            return
+        msiPath: Optional[str] = None
+        try:
+            msiPath = execute(self, downloadMsi, self.__newerVersion, bEnableCancel=True, hasProgress=True)
+        except DownloadCancelled:
+            return
+        except Exception:
+            logging.error("Failed to download the update: " + exceptionAsString())
+        if not msiPath:
+            QMessageBox.warning(self, self.tr("Update failed"),
+                                self.tr("The update could not be downloaded. "
+                                        "Please visit the download page."))
+            return
+        try:
+            launchInstaller(msiPath)
+        except Exception:
+            logging.error("Failed to start the update installer: " + exceptionAsString())
+            QMessageBox.warning(self, self.tr("Update failed"),
+                                self.tr("The update installer could not be started."))
+            return
+        # The application must terminate so the installer can replace the files.
+        # The close is handled by the caller of exec().
+        self.updateStarted = True
+        self.accept()
 
 def main() -> None:
     app = QApplication(sys.argv)

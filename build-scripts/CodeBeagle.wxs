@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="CodeBeagle"
+           Manufacturer="OTE"
+           Version="$(var.Version)"
+           UpgradeCode="3D424583-B391-41DA-9C17-8D48F6D7F564"
+           Scope="perMachine"
+           InstallerVersion="500"
+           Compressed="yes">
+
+    <MajorUpgrade AllowDowngrades="no"
+                  DowngradeErrorMessage="A newer version of CodeBeagle is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="CodeBeagle.ico" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="CodeBeagle.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/otengler/CodeBeagle" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+
+    <!--
+      The Visual C++ x64 redistributable is a prerequisite (see README.md) and is
+      not bundled in the payload. Fail with a download link when it is missing.
+    -->
+    <Property Id="VCREDISTINSTALLED">
+      <RegistrySearch Id="VCRedistSearch"
+                      Root="HKLM"
+                      Key="SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64"
+                      Name="Installed"
+                      Type="raw"
+                      Bitness="always64" />
+    </Property>
+    <Launch Condition="Installed OR VCREDISTINSTALLED"
+            Message="CodeBeagle requires the Microsoft Visual C++ x64 Redistributable. Download and install it from https://aka.ms/vc14/vc_redist.x64.exe and run this installer again." />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="CodeBeagle" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="AppMenuFolder" Name="CodeBeagle" />
+    </StandardDirectory>
+
+    <!-- One component per file in the frozen folder. -->
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(var.SrcRoot)\**" />
+    </ComponentGroup>
+
+    <!--
+      Records the installation directory so a running CodeBeagle can detect that
+      it is an MSI installation and may update itself (see MsiUpdate.py).
+    -->
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="InstallRegistry" Guid="7F90E4FC-3FEF-4573-AA3D-CEEA996D5111">
+        <RegistryValue Root="HKLM" Key="Software\OTE\CodeBeagle" Name="InstallDir"
+                       Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+        <RegistryValue Root="HKLM" Key="Software\OTE\CodeBeagle" Name="Version"
+                       Type="string" Value="[ProductVersion]" />
+      </Component>
+    </DirectoryRef>
+
+    <!-- Stable GUID: must NOT change between releases. -->
+    <DirectoryRef Id="AppMenuFolder">
+      <Component Id="StartMenuShortcut" Guid="9C2CCE52-01BE-4F2B-879E-F341A550BFBF">
+        <Shortcut Id="StartMenuShortcut" Name="CodeBeagle"
+                  Target="[INSTALLFOLDER]CodeBeagle.exe"
+                  WorkingDirectory="INSTALLFOLDER" Icon="CodeBeagle.ico" />
+        <RemoveFolder Id="RemoveAppMenuFolder" Directory="AppMenuFolder" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\OTE\CodeBeagle"
+                       Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="Main" Title="CodeBeagle" Level="1" AllowAbsent="no">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="InstallRegistry" />
+    </Feature>
+  </Package>
+</Wix>

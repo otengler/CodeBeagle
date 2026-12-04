@@ -24,8 +24,8 @@ FileTools.switchToAppDir()
 
 import os, sys, subprocess, shutil, logging
 from typing import Optional
-from PySide6.QtCore import QSettings, QUrl, Slot, Qt
-from PySide6.QtGui import QDesktopServices, QCloseEvent, QColor
+from PySide6.QtCore import QSettings, Slot, Qt
+from PySide6.QtGui import QCloseEvent, QColor
 from PySide6.QtWidgets import QApplication, QMainWindow, QMessageBox
 from dialogs.UserHintDialog import ButtonType, hintWouldBeShown, showUserHint
 from dialogs.RegExTesterDlg import RegExTesterDlg
@@ -36,13 +36,10 @@ from widgets.SyntaxHighlighter import SyntaxHighlighter
 from tools.SetupLogger import setupLogging
 from PathVisualizerDelegate import PathVisualizerDelegate
 from UpdateCheck import UpdateCheck
+from MsiUpdate import isUpdating
 from SourceViewer import SourceViewer
 from Ui_MainWindow import Ui_MainWindow
 from tools.CustomFont import installCustomFont
-
-userHintNewVersionAvailable = """
-<p align='justify'>Version %(version)s is available for download. Do you want to visit the download page now?</p>
-"""
 
 def main() -> None:
     setupLogging("codebeagle.log")
@@ -135,11 +132,10 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event: Optional[QCloseEvent]) -> None:
         if not event:
             return
-        # If this instance is hosting the AI agent server, closing CodeBeagle
-        # stops it. Show a suppressible hint which also acts as the close
-        # confirmation so that only one dialog is shown.
+        # While an update is being installed the application is closed without
+        # asking. The installer helper waits for this process to exit.
         from ai_agent.AgentState import agentServer
-        if agentServer() is not None and hintWouldBeShown("agentServerClose"):
+        if not isUpdating() and agentServer() is not None and hintWouldBeShown("agentServerClose"):
             text = self.tr("<p align='justify'>This CodeBeagle instance is hosting the "
                            "AI agent server. The server will no longer be available after "
                            "CodeBeagle is closed.<br><br>"
@@ -149,7 +145,7 @@ class MainWindow(QMainWindow):
                             bShowHintAgain=True) != ButtonType.Yes:
                 event.ignore()
                 return
-        elif AppConfig.appConfig().showCloseConfirmation:
+        elif not isUpdating() and AppConfig.appConfig().showCloseConfirmation:
             res = QMessageBox.question(self,
                                        self.tr("Really close?"),
                                        self.tr("Do you really want to close the application?"),
@@ -169,12 +165,9 @@ class MainWindow(QMainWindow):
         event.accept()
 
     def newerVersionFound(self, version: str) -> None:
-        text = userHintNewVersionAvailable % {"version": version}
-        result = showUserHint(self, "newVersion" + version, self.tr("New version available"), text,
-                              ButtonType.Yes, True, ButtonType.No, False, bShowHintAgain=True)
-        if result == ButtonType.Yes:
-            url = QUrl("https://github.com/otengler/CodeBeagle/releases/latest")
-            QDesktopServices.openUrl(url)
+        # The About dialog shows the update and, for an MSI installation, offers to
+        # install it. This replaces the former popup message box.
+        self.ui.tabWidget.showAboutForUpdate(version)
 
     def __restoreGeometryAndState(self) -> None:
         if self.appSettings.value("geometry"):

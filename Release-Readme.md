@@ -66,15 +66,20 @@ section as the release notes:
 | Platform | Asset                                  |
 | -------- | -------------------------------------- |
 | Windows  | `CodeBeagle.Windows.1.4.1.zip`         |
+| Windows  | `CodeBeagle.Windows.1.4.1.msi`         |
 | Linux    | `CodeBeagle.Linux.1.4.1.tar.gz`        |
 | macOS    | `CodeBeagle.MacOS.1.4.1.dmg`           |
+
+The two Windows assets come from the same frozen payload: the ZIP is portable
+(unpack and run), the MSI installs to `Program Files`, adds a Start Menu entry and
+registers in Add/Remove Programs.
 
 The raw macOS folder (`build/CodeBeagle`) is additionally uploaded as an Actions
 artifact named `CodeBeagle.MacOS.1.4.1` for debugging; it is not a release asset.
 
 ### 7. Verify
 
-Confirm the release `v1.4.1` has all three assets. No downloads or manual uploads.
+Confirm the release `v1.4.1` has all four assets. No downloads or manual uploads.
 
 ## Things to watch
 
@@ -89,6 +94,11 @@ Confirm the release `v1.4.1` has all three assets. No downloads or manual upload
   and re-push the tag.
 - **`workflow_dispatch` runs do not create a release** (only tag pushes do) — useful for a
   dry-run build test.
+- **Windows MSI is unsigned.** Users see a SmartScreen "Unknown publisher" prompt on
+  first download. The MSI requires the Visual C++ x64 redistributable (the installer
+  checks for it and shows a download link if it is missing). Uninstalling the MSI keeps
+  `%LOCALAPPDATA%\CodeBeagle` (indexes/settings); the portable ZIP and the MSI install
+  are independent and can coexist.
 - **macOS build is ad-hoc signed but not notarized.** Users must clear the quarantine flag
   before the first launch: run `unblock-mac.sh` (shipped inside the DMG, run it from
   `/Applications` after dragging the app there), use `xattr -dr com.apple.quarantine`, or

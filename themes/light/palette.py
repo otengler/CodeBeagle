@@ -24,6 +24,10 @@ class LightPalette:
     # Flat button hover border
     COLOR_BUTTON_BORDER = '#8f8f91'
 
+    # Update notification panel (About dialog)
+    COLOR_UPDATE_BACKGROUND = '#fff3cd'
+    COLOR_UPDATE_BORDER = '#e0a800'
+
     # Path visualizer
     COLOR_PATH_NEW = '#323232'
     COLOR_PATH_SAME = '#969696'
@@ -40,6 +44,8 @@ class LightPalette:
             'COLOR_BACKGROUND_GRADIENT_START',
             'COLOR_BACKGROUND_GRADIENT_END',
             'COLOR_BUTTON_BORDER',
+            'COLOR_UPDATE_BACKGROUND',
+            'COLOR_UPDATE_BORDER',
             'COLOR_PATH_NEW',
             'COLOR_PATH_SAME',
             'COLOR_PATH_FILE',

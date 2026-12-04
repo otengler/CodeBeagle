@@ -22,6 +22,10 @@ class DarkPalette:
     COLOR_SELECTION_NORMAL = '#1464A0'
     COLOR_SELECTION_DARK = '#14506E'
 
+    # Update notification panel (About dialog)
+    COLOR_UPDATE_BACKGROUND = '#3f3500'
+    COLOR_UPDATE_BORDER = '#c9a227'
+
     OPACITY_TOOLTIP = 230
 
     # Size
@@ -55,6 +59,8 @@ class DarkPalette:
             'COLOR_SELECTION_LIGHT',
             'COLOR_SELECTION_NORMAL',
             'COLOR_SELECTION_DARK',
+            'COLOR_UPDATE_BACKGROUND',
+            'COLOR_UPDATE_BORDER',
             'OPACITY_TOOLTIP',
             'SIZE_BORDER_RADIUS',
             'BORDER_LIGHT',
